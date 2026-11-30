@@ -234,7 +234,7 @@ func TestConfigFullworkingMultipleSourcesWithSnapshot(t *testing.T) {
 	assert.True(t, result.IsIdentical(), "Multiple sources deployment doesn't match:\n%s", result.String())
 }
 
-// TestFilePermissionsPreserved verifies that file permissions are correctly preserved during deployment.
+// TestFilePermissionsPreserved verifies that the executable bit is preserved during deployment.
 func TestFilePermissionsPreserved(t *testing.T) {
 	rt := NewRuntime(Options{Quiet: true})
 
@@ -252,6 +252,6 @@ func TestFilePermissionsPreserved(t *testing.T) {
 	fileInfo, err := os.Stat(testFile)
 	require.NoError(t, err, "Test file should exist: %s", testFile)
 
-	assert.Equal(t, "-rwxrwxr-x", fileInfo.Mode().String(),
+	assert.Equal(t, "-rwxr-xr-x", fileInfo.Mode().String(),
 		"File permissions not preserved correctly for %s", testFile)
 }

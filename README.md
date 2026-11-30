@@ -13,6 +13,7 @@ My r10k fork written in Go, designed to work somewhat similar like [puppetlabs/r
 ### Changes breaking complete r10k compatibility
 
 - No SVN support
+- No git binary is needed, g10k uses the [go-git](https://github.com/go-git/go-git) library. See [Git implementation](#git-implementation) for the differences to the git command line client
 - Forge modules must be specified like this:
 
 ```
@@ -174,8 +175,6 @@ Usage of ./g10k:
         which Puppet environment to update. Source name inside the config + '_' + branch name, e.g. foo_master, foo_qa, foo_dev
   -force
         purge the Puppet environment directory and do a full sync
-  -gitobjectsyntaxnotsupported
-        if your git version is too old to support reference syntax like master^{object} use this setting to revert to the older syntax
   -info
         log info output, defaults to false
   -maxextractworker int
@@ -266,6 +265,18 @@ subdirectory of g10k's cache directory.
 Set the environment variables `http_proxy` or `https_proxy` to make g10k use a proxy.
 E.g. `http_proxy=http://proxy.domain.tld:8080 ./g10k -puppetfile`
 See https://golang.org/pkg/net/http/#ProxyFromEnvironment for details.
+Git remotes whose URL contains one of the comma separated entries of `NO_PROXY` or `no_proxy` are accessed without proxy.
+
+## Git implementation
+
+g10k does not execute the git binary, all Git operations are implemented with [go-git](https://github.com/go-git/go-git) (see `pkg/g10k/gitmodule`).
+The cached repositories are regular bare mirrors which stay compatible with the git command line client.
+Differences to the former git command line based implementation:
+
+- SSH authentication uses the configured private key, or the keys of the SSH agent (`SSH_AUTH_SOCK`) followed by the unencrypted default identities `~/.ssh/id_ed25519`, `~/.ssh/id_ecdsa` and `~/.ssh/id_rsa`. Encrypted keys have to be loaded into an SSH agent.
+- SSH host keys are verified against the known_hosts files (`SSH_KNOWN_HOSTS`, `~/.ssh/known_hosts`, `/etc/ssh/ssh_known_hosts`). Settings of `~/.ssh/config` other than `Hostname` and `Port`, e.g. `IdentityFile`, `StrictHostKeyChecking` or `ProxyCommand`, and git credential helpers are not used.
+- Git modules are written directly from the repository like a `git checkout` instead of via `git archive | tar`: file permissions follow the umask (only the executable bit is taken from git), modification times are the deployment time, `.gitattributes` (`export-ignore`, `export-subst`) are not applied and submodules are not created as empty directories. `purge_skiplist` patterns are matched against the paths of files only.
+- With `-clonegit` the checkout fails if tracked files of an existing clone have local modifications.
 
 # additional Puppetfile features
 
@@ -328,8 +339,8 @@ Tip: You can see which branch was used, when using the `-verbose` parameter:
 
 ```
 ./g10k -puppetfile -verbose
-2016/11/08 14:16:40 Executing git --git-dir ./tmp/https-__github.com_puppetlabs_puppetlabs-stdlib.git remote update --prune took 1.05001s
-2016/11/08 14:16:40 Executing git --git-dir ./tmp/https-__github.com_puppetlabs_puppetlabs-stdlib.git log -n1 --pretty=format:%H master took 0.00299s
+2016/11/08 14:16:40 Updating ./tmp/https-__github.com_puppetlabs_puppetlabs-stdlib.git from https://github.com/puppetlabs/puppetlabs-stdlib.git took 1.05001s
+2016/11/08 14:16:40 Resolving master in ./tmp/https-__github.com_puppetlabs_puppetlabs-stdlib.git took 0.00299s
 Synced ./Puppetfile with 4 git repositories and 0 Forge modules in 1.1s with git (1.1s sync, I/O 0.0s) and Forge (0.0s query+download, I/O 0.0s)
 ```
 
@@ -337,8 +348,8 @@ Now also supports the r10k setting name `:default_branch => 'master'` See [#73](
 
 - additional Git attribute `:use_ssh_agent`:
 
-Normally g10k adds the SSH key specified in the g10k config for each SSH+Git module in your Puppetfile.
-If you don't want to use this SSH key, need a different key for a certain Git module or have the key encrypted in your SSH agent, then use this parameter to skip the `ssh-add` commands:
+Normally g10k uses the SSH key specified in the g10k config for each SSH+Git module in your Puppetfile.
+If you don't want to use this SSH key, need a different key for a certain Git module or have the key encrypted in your SSH agent, then use this parameter to authenticate with the keys of your SSH agent (`SSH_AUTH_SOCK`) and the unencrypted default identities in `~/.ssh` instead:
 
 ```
 mod 'example_module',
@@ -505,10 +516,10 @@ sources:
     basedir: '/tmp/example/'
 ```
 
-If you then call g10k with this config file and have a corrupted local Git repository, g10k deletes the local cache and retries the Git clone command once:
+If you then call g10k with this config file and have a corrupted local Git repository, g10k deletes the local cache and retries the Git clone once:
 
 ```
-WARN: git command failed: git --git-dir /tmp/g10k/modules/https-__github.com_puppetlabs_puppetlabs-firewall.git remote update --prune deleting local cached repository and retrying...
+WARN: Updating /tmp/g10k/modules/https-__github.com_puppetlabs_puppetlabs-firewall.git from https://github.com/puppetlabs/puppetlabs-firewall.git failed, deleting local cached repository and retrying... Error: ...
 ```
 
 See [#76](https://github.com/voxpupuli/g10k/issues/76) for details.
@@ -539,23 +550,6 @@ sources:
 If you then call g10k with this config file and have a branch named something like `single_autocorrect-%-fooo` it will be renamed to `single_autocorrect___fooo`
 
 See [#81](https://github.com/voxpupuli/g10k/issues/81) for details.
-
-- Support for older Git versions, like on CentOS 6
-
-To check for really existing objects, g10k uses `master^{object}` syntax, which is not supported in older Git versions, like on CentOS 6, see [#91](https://github.com/voxpupuli/g10k/issues/91)
-g10k will skip this sanity check when the g10k config setting `git_object_syntax_not_supported` is set to `true` (defaults to `false`)
-Example:
-
-```
----
-:cachedir: '/tmp/g10k'
-git_object_syntax_not_supported: true
-
-sources:
-  example:
-    remote: 'https://github.com/xorpaul/g10k-environment.git'
-    basedir: '/tmp/example/'
-```
 
 - Added support for r10k-like purge behaviour of stale content
 

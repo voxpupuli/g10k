@@ -1,5 +1,5 @@
 {
-  "root": "/tmp/TestSymlinkHandlingWithSnapshot633342244/001/out/full_symlinks",
+  "root": "/tmp/TestSymlinkHandlingWithSnapshot2165554265/001/out/full_symlinks",
   "files": [
     {
       "path": ".",
@@ -40,7 +40,7 @@
     {
       "path": "1/2/test",
       "size": 8,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "6e1a1962fe3195ffb5004eecf2672c2c",
       "sha256": "d35bc21907bfb3f7a06a081737d243314917928a42e3da25fee54ed1b31a9738",
@@ -69,7 +69,7 @@
     {
       "path": "Puppetfile",
       "size": 133,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "9fb8eb9ea7495d8e9edc7b9b507da50e",
       "sha256": "3dd55a5bc25cc429789a26aa552e3663c5bb1737e5b8c4861cd77742621430d3",
@@ -88,7 +88,7 @@
     {
       "path": "README.md",
       "size": 19,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "81701b699100553aaa496b9ade7413f8",
       "sha256": "26f2f734b829739375e13ac8dfe956793e20359b582a374fd97fabfc43cf929f",
@@ -106,7 +106,7 @@
     {
       "path": "dir2/hy9",
       "size": 6,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "f8d3be7e1f85489edb06705ae531fa75",
       "sha256": "ce875e46f0975dc6e36922a8795c8f23c2e0f8de48cff209bd9b2fe1e7225f91",
@@ -898,7 +898,7 @@
     {
       "path": "modules/testmodule/MODULEBRANCHNAME_IS_control_branch_foobar",
       "size": 22,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "8ba1456b2b23479713274ea38fbbe23a",
       "sha256": "a8c42515a4ce67c04719079da40008d5c98b5a4a33d5a7965ee69007596c1f53",
@@ -917,7 +917,7 @@
     {
       "path": "modules/testmodule/README.markdown",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -926,7 +926,7 @@
     {
       "path": "modules/testmodule/README.md",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -953,7 +953,7 @@
     {
       "path": "modules/testmodule/docs/foo/should_not_be_there4",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -962,7 +962,7 @@
     {
       "path": "modules/testmodule/docs/foo/should_not_be_there7",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -971,7 +971,7 @@
     {
       "path": "modules/testmodule/docs/should_not_be_there1",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -980,7 +980,7 @@
     {
       "path": "modules/testmodule/docs/should_not_be_there3",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1007,7 +1007,7 @@
     {
       "path": "modules/testmodule/examples/foo/should_not_be_there4",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1016,7 +1016,7 @@
     {
       "path": "modules/testmodule/examples/foo/should_not_be_there7",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1025,7 +1025,7 @@
     {
       "path": "modules/testmodule/examples/should_not_be_there1",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1034,7 +1034,7 @@
     {
       "path": "modules/testmodule/examples/should_not_be_there3",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1062,7 +1062,7 @@
     {
       "path": "modules/testmodule/files/README.markdown",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1071,7 +1071,7 @@
     {
       "path": "modules/testmodule/files/README.md",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1098,7 +1098,7 @@
     {
       "path": "modules/testmodule/files/docs/another_dir/file",
       "size": 8,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "0be4411d1bce3b10810f06a8b397930c",
       "sha256": "331418c46ef3a5b3df31651d605478b7e1dfbee6b6a9cc675e26a2a2d45d053f",
@@ -1107,7 +1107,7 @@
     {
       "path": "modules/testmodule/files/docs/should_also_be_there",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1116,7 +1116,7 @@
     {
       "path": "modules/testmodule/files/docs/should_also_be_there.markdown",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1125,7 +1125,7 @@
     {
       "path": "modules/testmodule/files/docs/should_also_be_there.md",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1143,7 +1143,7 @@
     {
       "path": "modules/testmodule/files/examples/should_be_there",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1161,7 +1161,7 @@
     {
       "path": "modules/testmodule/files/spec/should_also_be_there",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1198,7 +1198,7 @@
     {
       "path": "modules/testmodule/junit/foo/should_not_be_there4",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1207,7 +1207,7 @@
     {
       "path": "modules/testmodule/junit/foo/should_not_be_there7",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1216,7 +1216,7 @@
     {
       "path": "modules/testmodule/junit/should_not_be_there1",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1225,7 +1225,7 @@
     {
       "path": "modules/testmodule/junit/should_not_be_there3",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1243,7 +1243,7 @@
     {
       "path": "modules/testmodule/manifests/init.pp",
       "size": 49,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "67704092aa4c25d4337860e2143a7709",
       "sha256": "038d0fa035bd860dcdf8d8bc95d49eb823feb60a4ac4e1d939b4d4ee80d24d81",
@@ -1252,7 +1252,7 @@
     {
       "path": "modules/testmodule/metadata.json",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1289,7 +1289,7 @@
     {
       "path": "modules/testmodule/readmes/foo/should_not_be_there4",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1298,7 +1298,7 @@
     {
       "path": "modules/testmodule/readmes/foo/should_not_be_there7",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1307,7 +1307,7 @@
     {
       "path": "modules/testmodule/readmes/should_not_be_there1",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1316,7 +1316,7 @@
     {
       "path": "modules/testmodule/readmes/should_not_be_there3",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1343,7 +1343,7 @@
     {
       "path": "modules/testmodule/spec/foo/should_not_be_there4",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1352,7 +1352,7 @@
     {
       "path": "modules/testmodule/spec/foo/should_not_be_there7",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1361,7 +1361,7 @@
     {
       "path": "modules/testmodule/spec/should_not_be_there1",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1370,7 +1370,7 @@
     {
       "path": "modules/testmodule/spec/should_not_be_there3",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -1388,7 +1388,7 @@
     {
       "path": "uuui/d0",
       "size": 16,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "586f7692150f19f1cec9128772aa40e5",
       "sha256": "525205e8852233cfb6adcf4b2eba60ee700ce92a6488fb3fd86ff530c644b99f",

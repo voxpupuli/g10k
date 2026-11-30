@@ -5,7 +5,7 @@ LABEL org.opencontainers.image.title="g10k" \
   org.opencontainers.image.url="https://github.com/voxpupuli/g10k" \
   org.opencontainers.image.vendor="Vox Pupuli" \
   org.opencontainers.image.licenses="Apache-2.0"
-RUN apk add --no-cache bash ca-certificates git openssh-client-default && \
+RUN apk add --no-cache bash ca-certificates openssh-client-default && \
   addgroup -g 10001 g10k && \
   adduser -D -u 10001 -G g10k -h /home/g10k g10k && \
   mkdir -p /code /home/g10k/.cache/g10k/forge /home/g10k/.cache/g10k/modules && \

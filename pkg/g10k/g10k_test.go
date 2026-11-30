@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -618,7 +617,7 @@ func TestConfigUseCacheFallback(t *testing.T) {
 	}
 
 	// change the git remote url to something that does not resolve https://.com/...
-	er := rt.executeCommand("git --git-dir "+unresolvableGitDir+" remote set-url origin https://.com/puppetlabs/puppetlabs-firewall.git", "", 5, false, false)
+	er := rt.executeCommand("git --git-dir "+unresolvableGitDir+" remote set-url origin https://.com/puppetlabs/puppetlabs-firewall.git", "", 5, false)
 	if er.returnCode != 0 {
 		t.Error("Rewriting the git remote url of " + unresolvableGitDir + " to https://.com/puppetlabs/puppetlabs-firewall.git failed! Errorcode: " + strconv.Itoa(er.returnCode) + "Error: " + er.output)
 	}
@@ -665,7 +664,7 @@ func TestEnvFullSyncIfModuleWasTemporarilyNotAvailable(t *testing.T) {
 	rt.doMirrorOrUpdate(gm, "/tmp/g10k/modules/https-__github.com_puppetlabs_puppetlabs-firewall.git", 0)
 
 	// change the git remote url to something that does not resolve https://.com/...
-	er := rt.executeCommand("git --git-dir "+gitDir+" remote set-url origin https://.com/puppetlabs/puppetlabs-firewall.git", "", 5, false, false)
+	er := rt.executeCommand("git --git-dir "+gitDir+" remote set-url origin https://.com/puppetlabs/puppetlabs-firewall.git", "", 5, false)
 	if er.returnCode != 0 {
 		t.Error("Rewriting the git remote url of " + gitDir + " to https://.com/puppetlabs/puppetlabs-firewall.git failed! Errorcode: " + strconv.Itoa(er.returnCode) + "Error: " + er.output)
 	}
@@ -694,7 +693,7 @@ func TestEnvFullSyncIfModuleWasTemporarilyNotAvailable(t *testing.T) {
 		}
 	}
 	// fix module again
-	er = rt.executeCommand("git --git-dir "+gitDir+" remote set-url origin https://github.com/puppetlabs/puppetlabs-firewall.git", "", 5, false, false)
+	er = rt.executeCommand("git --git-dir "+gitDir+" remote set-url origin https://github.com/puppetlabs/puppetlabs-firewall.git", "", 5, false)
 	if er.returnCode != 0 {
 		t.Error("Rewriting the git remote url of " + gitDir + " to https://github.com/puppetlabs/puppetlabs-firewall.git failed! Errorcode: " + strconv.Itoa(er.returnCode) + "Error: " + er.output)
 	}
@@ -754,7 +753,7 @@ func TestConfigUseCacheFallbackFalse(t *testing.T) {
 	}
 
 	// change the git remote url to something that does not resolve https://.com/...
-	er := rt.executeCommand("git --git-dir "+unresolvableGitDir+" remote set-url origin https://.com/puppetlabs/puppetlabs-firewall.git", "", 5, false, false)
+	er := rt.executeCommand("git --git-dir "+unresolvableGitDir+" remote set-url origin https://.com/puppetlabs/puppetlabs-firewall.git", "", 5, false)
 	if er.returnCode != 0 {
 		t.Error("Rewriting the git remote url of " + unresolvableGitDir + " to https://.com/puppetlabs/puppetlabs-firewall.git failed! Errorcode: " + strconv.Itoa(er.returnCode) + "Error: " + er.output)
 	}
@@ -1090,7 +1089,7 @@ func TestResolvePuppetfileFallback(t *testing.T) {
 		t.Errorf("terminated with the correct exit code, but the expected output was missing. out: %s", string(out))
 	}
 
-	if !strings.Contains(string(out), "executeCommand(): Executing git --git-dir /tmp/g10k/modules/https-__github.com_puppetlabs_puppetlabs-apt.git rev-parse --verify 'foooooobbaar^{object}'") {
+	if !strings.Contains(string(out), "gitOperation(): Resolving foooooobbaar in /tmp/g10k/modules/https-__github.com_puppetlabs_puppetlabs-apt.git") {
 		t.Errorf("terminated with the correct exit code, but the expected output was missing. out: %s", string(out))
 	}
 
@@ -1140,7 +1139,7 @@ func TestResolvePuppetfileDefaultBranch(t *testing.T) {
 		t.Errorf("terminated with the correct exit code, but the expected output was missing. out: %s", string(out))
 	}
 
-	if !strings.Contains(string(out), "Executing git --git-dir /tmp/g10k/modules/https-__github.com_puppetlabs_puppetlabs-apache.git rev-parse --verify 'main^{object}' took") {
+	if !strings.Contains(string(out), "Resolving main in /tmp/g10k/modules/https-__github.com_puppetlabs_puppetlabs-apache.git took") {
 		t.Errorf("terminated with the correct exit code, but the expected output was missing. out: %s", string(out))
 	}
 
@@ -1186,7 +1185,7 @@ func TestResolvePuppetfileControlBranch(t *testing.T) {
 		t.Errorf("terminated with the correct exit code, but the expected output was missing. out: %s", string(out))
 	}
 
-	if !strings.Contains(string(out), "Executing git --git-dir /tmp/g10k/modules/https-__github.com_xorpaul_g10k_testmodule.git rev-parse --verify 'control_branch_foobar^{object}' took") {
+	if !strings.Contains(string(out), "Resolving control_branch_foobar in /tmp/g10k/modules/https-__github.com_xorpaul_g10k_testmodule.git took") {
 		t.Errorf("terminated with the correct exit code, but the expected output was missing. out: %s", string(out))
 	}
 
@@ -1237,7 +1236,7 @@ func TestResolvePuppetfileControlBranchDefault(t *testing.T) {
 		t.Errorf("terminated with the correct exit code, but the expected output was missing. out: %s", string(out))
 	}
 
-	if !strings.Contains(string(out), "Executing git --git-dir /tmp/g10k/modules/https-__github.com_puppetlabs_puppetlabs-apache.git rev-parse --verify 'main^{object}' took") {
+	if !strings.Contains(string(out), "Resolving main in /tmp/g10k/modules/https-__github.com_puppetlabs_puppetlabs-apache.git took") {
 		t.Errorf("terminated with the correct exit code, but the expected output was missing. out: %s", string(out))
 	}
 
@@ -1265,7 +1264,9 @@ func TestConfigRetryGitCommands(t *testing.T) {
 	rt.doMirrorOrUpdate(gm, localGitRepoDir, 0)
 
 	// corrupt the local git module repository
-	rt.purgeDir(filepath.Join(localGitRepoDir, "objects"), "corrupt local git repository for TestConfigRetryGitCommands")
+	if err := os.WriteFile(filepath.Join(localGitRepoDir, "config"), []byte("[corrupted"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	cmd := exec.Command(os.Args[0], "-test.run="+funcName+"$")
 	cmd.Env = append(os.Environ(), "TEST_FOR_CRASH_"+funcName+"=1")
@@ -1280,7 +1281,7 @@ func TestConfigRetryGitCommands(t *testing.T) {
 		t.Errorf("terminated with %v, but we expected exit status %v", exitCode, 0)
 	}
 	// fmt.Println(string(out))
-	if !strings.Contains(string(out), "WARN: git command failed: git --git-dir /tmp/g10k/modules/https-__github.com_puppetlabs_puppetlabs-firewall.git remote update --prune deleting local cached repository and retrying...") {
+	if !strings.Contains(string(out), "WARN: Updating /tmp/g10k/modules/https-__github.com_puppetlabs_puppetlabs-firewall.git from https://github.com/puppetlabs/puppetlabs-firewall.git failed, deleting local cached repository and retrying...") {
 		t.Errorf("terminated with the correct exit code, but the expected output was missing. out: %s", string(out))
 	}
 	if !fileExists("/tmp/example/single_git/modules/firewall/metadata.json") {
@@ -1448,106 +1449,6 @@ func TestUnTarPreserveTimestamp(t *testing.T) {
 		}
 	} else {
 		t.Errorf("error missing file %s", forgeFile)
-	}
-}
-
-func TestSupportOldGitWithoutObjectSyntax(t *testing.T) {
-	rt := NewRuntime(Options{Quiet: true})
-	funcName := strings.Split(funcName(), ".")[len(strings.Split(funcName(), "."))-1]
-	rt.Config = mustReadConfigfile(t, rt, "../../tests/TestConfigGitObjectSyntaxNotSupported.yaml")
-	aptDir := "/tmp/example/foobar_fallback/modules/apt"
-	metadataFile := aptDir + "/metadata.json"
-	if os.Getenv("TEST_FOR_CRASH_"+funcName) == "1" {
-		rt.Debug = true
-		rt.Branch = "fallback"
-		mustResolvePuppetEnvironment(rt, false, "")
-		return
-	}
-	rt.purgeDir("/tmp/example", funcName)
-	rt.Branch = "fallback"
-	mustResolvePuppetEnvironment(rt, false, "")
-	if !fileExists(metadataFile) {
-		t.Errorf("expected module metadata.json is missing %s", metadataFile)
-	}
-	rt.purgeDir(aptDir, funcName)
-	if fileExists(metadataFile) {
-		t.Errorf("error while purging directory with file %s", metadataFile)
-	}
-
-	cmd := exec.Command(os.Args[0], "-test.run="+funcName+"$")
-	cmd.Env = append(os.Environ(), "TEST_FOR_CRASH_"+funcName+"=1")
-	out, err := cmd.CombinedOutput()
-
-	exitCode := 0
-	if msg, ok := err.(*exec.ExitError); ok { // there is error code
-		exitCode = msg.Sys().(syscall.WaitStatus).ExitStatus()
-	}
-
-	if exitCode != 0 {
-		t.Errorf("terminated with %v, but we expected exit status %v Output: %s", exitCode, 0, string(out))
-	}
-	//fmt.Println(string(out))
-
-	if !strings.Contains(string(out), "Trying to resolve /tmp/g10k/modules/https-__github.com_puppetlabs_puppetlabs-apt.git with branch noooopee") {
-		t.Errorf("terminated with the correct exit code, but the expected output was missing. out: %s", string(out))
-	}
-
-	if !strings.Contains(string(out), "executeCommand(): Executing git --git-dir /tmp/g10k/modules/https-__github.com_puppetlabs_puppetlabs-apt.git rev-parse --verify 'foooooobbaar'") {
-		t.Errorf("terminated with the correct exit code, but the expected output was missing. out: %s", string(out))
-	}
-
-	if !fileExists(metadataFile) {
-		t.Errorf("error missing file %s", metadataFile)
-	}
-}
-
-func TestSupportOldGitWithoutObjectSyntaxParameter(t *testing.T) {
-	rt := NewRuntime(Options{Quiet: true, GitObjectSyntaxNotSupported: true})
-	funcName := strings.Split(funcName(), ".")[len(strings.Split(funcName(), "."))-1]
-	rt.Config = mustReadConfigfile(t, rt, "../../tests/TestConfigPrefix.yaml")
-	aptDir := "/tmp/example/foobar_fallback/modules/apt"
-	metadataFile := aptDir + "/metadata.json"
-	if os.Getenv("TEST_FOR_CRASH_"+funcName) == "1" {
-		rt.Debug = true
-		rt.Branch = "fallback"
-		mustResolvePuppetEnvironment(rt, false, "")
-		return
-	}
-	rt.purgeDir("/tmp/example", funcName)
-	rt.Branch = "fallback"
-	mustResolvePuppetEnvironment(rt, false, "")
-	if !fileExists(metadataFile) {
-		t.Errorf("expected module metadata.json is missing %s", metadataFile)
-	}
-	rt.purgeDir(aptDir, funcName)
-	if fileExists(metadataFile) {
-		t.Errorf("error while purging directory with file %s", metadataFile)
-	}
-
-	cmd := exec.Command(os.Args[0], "-test.run="+funcName+"$")
-	cmd.Env = append(os.Environ(), "TEST_FOR_CRASH_"+funcName+"=1")
-	out, err := cmd.CombinedOutput()
-
-	exitCode := 0
-	if msg, ok := err.(*exec.ExitError); ok { // there is error code
-		exitCode = msg.Sys().(syscall.WaitStatus).ExitStatus()
-	}
-
-	if exitCode != 0 {
-		t.Errorf("terminated with %v, but we expected exit status %v Output: %s", exitCode, 0, string(out))
-	}
-	//fmt.Println(string(out))
-
-	if !strings.Contains(string(out), "Trying to resolve /tmp/g10k/modules/https-__github.com_puppetlabs_puppetlabs-apt.git with branch noooopee") {
-		t.Errorf("terminated with the correct exit code, but the expected output was missing. out: %s", string(out))
-	}
-
-	if !strings.Contains(string(out), "executeCommand(): Executing git --git-dir /tmp/g10k/modules/https-__github.com_puppetlabs_puppetlabs-apt.git rev-parse --verify 'foooooobbaar'") {
-		t.Errorf("terminated with the correct exit code, but the expected output was missing. out: %s", string(out))
-	}
-
-	if !fileExists(metadataFile) {
-		t.Errorf("error missing file %s", metadataFile)
 	}
 }
 
@@ -1936,7 +1837,7 @@ func TestFailedGit(t *testing.T) {
 	rt.doMirrorOrUpdate(gm, gitDir, 0)
 
 	// change the git remote url to something that does not resolve https://.com/...
-	er := rt.executeCommand("git --git-dir "+gitDir+" remote set-url origin https://.com/puppetlabs/puppetlabs-firewall.git", "", 5, false, false)
+	er := rt.executeCommand("git --git-dir "+gitDir+" remote set-url origin https://.com/puppetlabs/puppetlabs-firewall.git", "", 5, false)
 	if er.returnCode != 0 {
 		t.Error("Rewriting the git remote url of " + gitDir + " to https://.com/puppetlabs/puppetlabs-firewall.git failed! Errorcode: " + strconv.Itoa(er.returnCode) + "Error: " + er.output)
 	}
@@ -1954,7 +1855,7 @@ func TestFailedGit(t *testing.T) {
 		t.Errorf("terminated with %v, but we expected exit status %v", exitCode, 0)
 	}
 	//fmt.Println(string(out))
-	if !strings.Contains(string(out), "WARN: git command failed: git clone --mirror https://.com/puppetlabs/puppetlabs-firewall.git /tmp/g10k/modules/https-__.com_puppetlabs_puppetlabs-firewall.git deleting local cached repository and retrying...") {
+	if !strings.Contains(string(out), "WARN: Mirroring https://.com/puppetlabs/puppetlabs-firewall.git to /tmp/g10k/modules/https-__.com_puppetlabs_puppetlabs-firewall.git failed, deleting local cached repository and retrying...") {
 		t.Errorf("terminated with the correct exit code, but the expected output was missing. out: %s", string(out))
 	}
 	rt.purgeDir("/tmp/example", funcName)
@@ -2584,14 +2485,14 @@ func TestCloneGitModules(t *testing.T) {
 	// fmt.Println(string(out))
 
 	expectedLines := []string{
-		"DEBUG executeCommand(): Executing git clone https://github.com/theforeman/puppet-puppet.git /tmp/full/full_master/modules/puppet",
-		"DEBUG executeCommand(): Executing git clone https://github.com/puppetlabs/puppetlabs-stdlib.git /tmp/full/full_another_force_github_invalidate_cache/modules/stdlib",
-		"DEBUG executeCommand(): Executing git clone https://github.com/xorpaul/g10k-test-module.git /tmp/full/full_symlinks/modules/testmodule",
-		"DEBUG executeCommand(): Executing git clone https://github.com/elastic/puppet-kibana.git /tmp/full/full_qa/modules/kibana",
-		"DEBUG executeCommand(): Executing git checkout 11.0.0 in cwd",
-		"DEBUG executeCommand(): Executing git checkout main in cwd",
-		"DEBUG executeCommand(): Executing git checkout symlinks in cwd",
-		"DEBUG executeCommand(): Executing git checkout master in cwd",
+		"DEBUG gitOperation(): Cloning https://github.com/theforeman/puppet-puppet.git to /tmp/full/full_master/modules/puppet",
+		"DEBUG gitOperation(): Cloning https://github.com/puppetlabs/puppetlabs-stdlib.git to /tmp/full/full_another_force_github_invalidate_cache/modules/stdlib",
+		"DEBUG gitOperation(): Cloning https://github.com/xorpaul/g10k-test-module.git to /tmp/full/full_symlinks/modules/testmodule",
+		"DEBUG gitOperation(): Cloning https://github.com/elastic/puppet-kibana.git to /tmp/full/full_qa/modules/kibana",
+		"DEBUG gitOperation(): Checking out 11.0.0 in /tmp/full/",
+		"DEBUG gitOperation(): Checking out main in /tmp/full/",
+		"DEBUG gitOperation(): Checking out symlinks in /tmp/full/",
+		"DEBUG gitOperation(): Checking out master in /tmp/full/",
 	}
 
 	for _, expectedLine := range expectedLines {
@@ -2817,18 +2718,13 @@ func TestResolvePuppetfileUseSSHAgent(t *testing.T) {
 	}
 	// fmt.Println(string(out))
 
-	sshAddCmd := "ssh-add"
-	if runtime.GOOS == "darwin" {
-		sshAddCmd = "ssh-add -K"
-	}
-
 	expectedLines := []string{
 		"DEBUG git repo url git@local.git.server:foo/git_module_with_ssh_agent.git with loaded SSH keys from ssh-agent",
 		"DEBUG git repo url git@github.com:foobar/github_module_without_ssh_add.git with SSH key ../../tests/test-fake-key",
 		"DEBUG git repo url git@local.git.server:bar/git_module_with_ssh_add.git with SSH key ../../tests/test-fake-key",
-		"DEBUG executeCommand(): Executing git clone --mirror git@local.git.server:foo/git_module_with_ssh_agent.git /tmp/g10k/modules/git@local.git.server-foo_git_module_with_ssh_agent.git",
-		"DEBUG executeCommand(): Executing git clone --mirror git@github.com:foobar/github_module_without_ssh_add.git /tmp/g10k/modules/git@github.com-foobar_github_module_without_ssh_add.git",
-		"DEBUG executeCommand(): Executing ssh-agent bash -c '" + sshAddCmd + " ../../tests/test-fake-key; git clone --mirror git@local.git.server:bar/git_module_with_ssh_add.git /tmp/g10k/modules/git@local.git.server-bar_git_module_with_ssh_add.git'",
+		"DEBUG gitOperation(): Mirroring git@local.git.server:foo/git_module_with_ssh_agent.git to /tmp/g10k/modules/git@local.git.server-foo_git_module_with_ssh_agent.git\n",
+		"DEBUG gitOperation(): Mirroring git@github.com:foobar/github_module_without_ssh_add.git to /tmp/g10k/modules/git@github.com-foobar_github_module_without_ssh_add.git\n",
+		"DEBUG gitOperation(): Mirroring git@local.git.server:bar/git_module_with_ssh_add.git to /tmp/g10k/modules/git@local.git.server-bar_git_module_with_ssh_add.git with SSH key ../../tests/test-fake-key\n",
 	}
 
 	for _, expectedLine := range expectedLines {
@@ -3194,7 +3090,7 @@ func TestNoProxy(t *testing.T) {
 	// fmt.Println(string(out))
 
 	expectedLines := []string{
-		"found matching NO_PROXY URL, trying to disable http_proxy and https_proxy env variables for git clone --mirror https://localgit.domain.tld/foo/bar.git /tmp/g10k/modules/https-__localgit.domain.tld_foo_bar.git",
+		"found NO_PROXY setting https://localgit.domain.tld matching https://localgit.domain.tld/foo/bar.git, connecting without proxy",
 	}
 	for _, expectedLine := range expectedLines {
 		if !strings.Contains(string(out), expectedLine) {

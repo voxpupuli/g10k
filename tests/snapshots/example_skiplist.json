@@ -1,5 +1,5 @@
 {
-  "root": "/tmp/TestResolveStaticSkiplistWithSnapshot3964286861/001/out/example_skiplist",
+  "root": "/tmp/TestResolveStaticSkiplistWithSnapshot3990379233/001/out/example_skiplist",
   "files": [
     {
       "path": ".",
@@ -22,7 +22,7 @@
     {
       "path": "Puppetfile",
       "size": 171,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "b6e55cf67ae355599667cc065660dfef",
       "sha256": "7ef69e22328d867a31301d545a391e75e3f9b5a48036b6e5f531a069a987cc74",
@@ -58,7 +58,7 @@
     {
       "path": "external_modules/g10k_testmodule/MODULEBRANCHNAME_IS_control_branch_foobar",
       "size": 22,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "8ba1456b2b23479713274ea38fbbe23a",
       "sha256": "a8c42515a4ce67c04719079da40008d5c98b5a4a33d5a7965ee69007596c1f53",
@@ -76,7 +76,7 @@
     {
       "path": "external_modules/g10k_testmodule/files/README.markdown",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -85,7 +85,7 @@
     {
       "path": "external_modules/g10k_testmodule/files/README.md",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -103,7 +103,7 @@
     {
       "path": "external_modules/g10k_testmodule/files/docs/should_also_be_there",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -112,7 +112,7 @@
     {
       "path": "external_modules/g10k_testmodule/files/docs/should_also_be_there.markdown",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -121,7 +121,7 @@
     {
       "path": "external_modules/g10k_testmodule/files/docs/should_also_be_there.md",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -139,7 +139,7 @@
     {
       "path": "external_modules/g10k_testmodule/files/examples/should_be_there",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -157,7 +157,7 @@
     {
       "path": "external_modules/g10k_testmodule/files/spec/should_also_be_there",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -175,7 +175,7 @@
     {
       "path": "external_modules/g10k_testmodule/manifests/init.pp",
       "size": 49,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "67704092aa4c25d4337860e2143a7709",
       "sha256": "038d0fa035bd860dcdf8d8bc95d49eb823feb60a4ac4e1d939b4d4ee80d24d81",
@@ -184,7 +184,7 @@
     {
       "path": "external_modules/g10k_testmodule/metadata.json",
       "size": 0,
-      "mode": "-rw-rw-r--",
+      "mode": "-rw-r--r--",
       "is_dir": false,
       "md5": "d41d8cd98f00b204e9800998ecf8427e",
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",

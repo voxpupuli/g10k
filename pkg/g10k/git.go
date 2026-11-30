@@ -1,14 +1,16 @@
 package g10k
 
 import (
+	"context"
+	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/voxpupuli/g10k/pkg/g10k/gitmodule"
 )
 
 func (rt *Runtime) resolveGitRepositories(uniqueGitModules map[string]GitModule) {
@@ -85,72 +87,117 @@ func (rt *Runtime) resolveGitRepositories(uniqueGitModules map[string]GitModule)
 	wg.Wait()
 }
 
+// gitOperation runs fn with the configured timeout and logs its duration.
+func (rt *Runtime) gitOperation(desc string, allowFail bool, fn func(ctx context.Context) error) error {
+	rt.Debugf(desc)
+	ctx := context.Background()
+	if rt.Config.Timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, time.Duration(rt.Config.Timeout)*time.Second)
+		defer cancel()
+	}
+	before := time.Now()
+	err := fn(ctx)
+	took := desc + " took " + strconv.FormatFloat(time.Since(before).Seconds(), 'f', 5, 64) + "s"
+	if err != nil && (allowFail || rt.Config.UseCacheFallback) {
+		rt.Debugf(took)
+	} else {
+		rt.Verbosef(took)
+	}
+	return err
+}
+
+// remoteOptions returns how to authenticate against the remote of gitModule.
+// The configured SSH key is used for control repositories and for modules,
+// unless the module uses the SSH agent or is hosted on github.com or served
+// via https.
+func (rt *Runtime) remoteOptions(gitModule GitModule, isControlRepo bool) gitmodule.RemoteOptions {
+	if len(gitModule.privateKey) == 0 || gitModule.useSSHAgent {
+		return gitmodule.RemoteOptions{}
+	}
+	if !isControlRepo && (strings.Contains(gitModule.git, "github.com") || strings.HasPrefix(gitModule.git, "https://")) {
+		return gitmodule.RemoteOptions{}
+	}
+	return gitmodule.RemoteOptions{PrivateKeyFile: gitModule.privateKey}
+}
+
+// withRepository opens the repository in dir, runs fn and closes it again.
+func withRepository(dir string, fn func(repo *gitmodule.Repository) error) error {
+	repo, err := gitmodule.Open(dir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = repo.Close() }()
+	return fn(repo)
+}
+
 func (rt *Runtime) doMirrorOrUpdate(gitModule GitModule, workDir string, retryCount int) bool {
-	//fmt.Printf("%+v\n", gitModule)
 	isControlRepo := strings.HasPrefix(workDir, rt.Config.EnvCacheDir)
 	isInModulesCacheDir := strings.HasPrefix(workDir, rt.Config.ModulesCacheDir)
+	// only clone here, because we can't be sure if a branch is used or a commit hash or tag
+	// we switch to the defined reference later
+	cloneWithWorktree := rt.Config.CloneGitModules && !isControlRepo && !isInModulesCacheDir
+	opts := rt.remoteOptions(gitModule, isControlRepo)
 
-	explicitlyLoadSSHKey := true
-	if len(gitModule.privateKey) == 0 || strings.Contains(gitModule.git, "github.com") || gitModule.useSSHAgent || strings.HasPrefix(gitModule.git, "https://") {
-		if gitModule.useSSHAgent || len(gitModule.privateKey) == 0 {
-			explicitlyLoadSSHKey = false
-		} else if isControlRepo {
-			explicitlyLoadSSHKey = true
-		} else {
-			explicitlyLoadSSHKey = false
-		}
+	if isDir(workDir) && rt.detectGitRemoteURLChange(workDir, gitModule.git) && isControlRepo {
+		rt.purgeDir(workDir, "git remote url changed")
 	}
-	er := ExecResult{}
-	gitCmd := "git clone --mirror " + gitModule.git + " " + workDir
-	if rt.Config.CloneGitModules && !isControlRepo && !isInModulesCacheDir {
-		// only clone here, because we can't be sure if a branch is used or a commit hash or tag
-		// we switch to the defined reference later
-		gitCmd = "git clone " + gitModule.git + " " + workDir
+
+	desc := "Mirroring " + gitModule.git + " to " + workDir
+	operation := func(ctx context.Context) error {
+		repo, err := gitmodule.Mirror(ctx, gitModule.git, workDir, opts)
+		if err != nil {
+			return err
+		}
+		return repo.Close()
 	}
 	if isDir(workDir) {
-		if rt.detectGitRemoteURLChange(workDir, gitModule.git) && isControlRepo {
-			rt.purgeDir(workDir, "git remote url changed")
-		} else {
-			// TODO: This should be reworked to use a git library or custom code.
-			// Prefer not to shell out into cli tools we can't control/audit.
-			gitCmd = "git --git-dir " + workDir + " remote update --prune"
+		desc = "Updating " + workDir + " from " + gitModule.git
+		operation = func(ctx context.Context) error {
+			return withRepository(workDir, func(repo *gitmodule.Repository) error {
+				return repo.Update(ctx, opts)
+			})
+		}
+	} else if cloneWithWorktree {
+		desc = "Cloning " + gitModule.git + " to " + workDir
+		operation = func(ctx context.Context) error {
+			repo, err := gitmodule.Clone(ctx, gitModule.git, workDir, opts)
+			if err != nil {
+				return err
+			}
+			return repo.Close()
 		}
 	}
-
-	// check if git URL does match NO_PROXY
-	disableHttpProxy := rt.matchGitRemoteURLNoProxy(gitModule.git)
-
-	if explicitlyLoadSSHKey {
-		sshAddCmd := "ssh-add "
-		if runtime.GOOS == "darwin" {
-			sshAddCmd = "ssh-add -K "
-		}
-		er = rt.executeCommand("ssh-agent bash -c '"+sshAddCmd+gitModule.privateKey+"; "+gitCmd+"'", "", rt.Config.Timeout, gitModule.ignoreUnreachable, disableHttpProxy)
-	} else {
-		er = rt.executeCommand(gitCmd, "", rt.Config.Timeout, gitModule.ignoreUnreachable, disableHttpProxy)
+	if len(opts.PrivateKeyFile) > 0 {
+		desc += " with SSH key " + opts.PrivateKeyFile
+	}
+	if noProxy, ok := gitmodule.MatchNoProxy(gitModule.git); ok {
+		rt.Debugf("found NO_PROXY setting " + noProxy + " matching " + gitModule.git + ", connecting without proxy")
 	}
 
-	if er.returnCode != 0 {
+	if err := rt.gitOperation(desc, gitModule.ignoreUnreachable, operation); err != nil {
 		if rt.Config.UseCacheFallback {
 			rt.Warnf("WARN: git repository " + gitModule.git + " does not exist or is unreachable at this moment!")
 			rt.Warnf("WARN: Trying to use cache for " + gitModule.git + " git repository")
 			return false
 		} else if rt.Config.RetryGitCommands && retryCount > -1 {
-			rt.Warnf("WARN: git command failed: " + gitCmd + " deleting local cached repository and retrying...")
-			rt.purgeDir(workDir, "doMirrorOrUpdate, because git command failed, retrying")
+			rt.Warnf("WARN: " + desc + " failed, deleting local cached repository and retrying... Error: " + err.Error())
+			rt.purgeDir(workDir, "doMirrorOrUpdate, because git operation failed, retrying")
 			return rt.doMirrorOrUpdate(gitModule, workDir, retryCount-1)
 		}
-		rt.Warnf("WARN: git repository " + gitModule.git + " does not exist or is unreachable at this moment! Error: " + er.output)
+		rt.Warnf("WARN: git repository " + gitModule.git + " does not exist or is unreachable at this moment! Error: " + err.Error())
 		return false
 	}
 
-	if rt.Config.CloneGitModules && !isControlRepo && !isInModulesCacheDir {
-		// if clone of git modules was specified, switch to the module and try to switch to the reference commit hash/tag/branch
-		// TODO: Replace with programmitic methodology
-		gitCmd = "git checkout " + gitModule.tree
-		er = rt.executeCommand(gitCmd, workDir, rt.Config.Timeout, gitModule.ignoreUnreachable, disableHttpProxy)
-		if er.returnCode != 0 {
-			rt.Warnf("WARN: git repository " + gitModule.git + " does not exist or is unreachable at this moment! Error: " + er.output)
+	if cloneWithWorktree {
+		// switch to the referenced commit hash/tag/branch
+		err := rt.gitOperation("Checking out "+gitModule.tree+" in "+workDir, gitModule.ignoreUnreachable, func(context.Context) error {
+			return withRepository(workDir, func(repo *gitmodule.Repository) error {
+				return repo.Checkout(gitModule.tree)
+			})
+		})
+		if err != nil {
+			rt.Warnf("WARN: git repository " + gitModule.git + " does not exist or is unreachable at this moment! Error: " + err.Error())
 			return false
 		}
 	}
@@ -168,20 +215,20 @@ func (rt *Runtime) syncToModuleDir(gitModule GitModule, srcDir string, targetDir
 			rt.Fatalf("Could not find cached git module " + srcDir)
 		}
 	}
-	revParseCmd := "git --git-dir " + srcDir + " rev-parse --verify '" + gitModule.tree
-	if !rt.Config.GitObjectSyntaxNotSupported {
-		revParseCmd = revParseCmd + "^{object}'"
-	} else {
-		revParseCmd = revParseCmd + "'"
-	}
-
 	isControlRepo := strings.HasPrefix(srcDir, rt.Config.EnvCacheDir)
 
-	er := rt.executeCommand(revParseCmd, "", rt.Config.Timeout, gitModule.ignoreUnreachable, false)
-	hashFile := filepath.Join(targetDir, ".latest_commit")
-	deployFile := filepath.Join(targetDir, ".g10k-deploy.json")
-	needToSync := true
-	if er.returnCode != 0 {
+	repo, err := gitmodule.Open(srcDir)
+	var revision *gitmodule.Revision
+	if err == nil {
+		defer func() { _ = repo.Close() }()
+		err = rt.gitOperation("Resolving "+gitModule.tree+" in "+srcDir, gitModule.ignoreUnreachable, func(context.Context) error {
+			var err error
+			revision, err = repo.Resolve(gitModule.tree)
+			return err
+		})
+	}
+	if err != nil {
+		rt.Debugf("Failed to resolve " + gitModule.tree + " in " + srcDir + ": " + err.Error())
 		if gitModule.ignoreUnreachable {
 			rt.Debugf("Failed to populate module " + targetDir + " but ignore-unreachable is set. Continuing...")
 			rt.purgeDir(targetDir, "syncToModuleDir, because ignore-unreachable is set for this module")
@@ -189,158 +236,177 @@ func (rt *Runtime) syncToModuleDir(gitModule GitModule, srcDir string, targetDir
 		return false
 	}
 
-	if len(er.output) > 0 {
-		commitHash := strings.TrimSuffix(er.output, "\n")
-		if strings.HasPrefix(srcDir, rt.Config.EnvCacheDir) {
-			if fileExists(deployFile) {
-				dr := rt.readDeployResultFile(deployFile)
-				if dr.Signature == strings.TrimSuffix(er.output, "\n") && dr.DeploySuccess {
-					needToSync = false
-				}
-			}
-		} else {
-			targetHashByte, _ := os.ReadFile(hashFile)
-			targetHash := string(targetHashByte)
-			rt.Debugf("string content of " + hashFile + " is: " + targetHash)
-			if targetHash == commitHash {
+	commitHash := revision.ID()
+	hashFile := filepath.Join(targetDir, ".latest_commit")
+	deployFile := filepath.Join(targetDir, ".g10k-deploy.json")
+	needToSync := true
+	if isControlRepo {
+		if fileExists(deployFile) {
+			dr := rt.readDeployResultFile(deployFile)
+			if dr.Signature == commitHash && dr.DeploySuccess {
 				needToSync = false
-				rt.Debugf("Skipping, because no diff found between " + srcDir + "(" + commitHash + ") and " + targetDir + "(" + targetHash + ")")
-			} else {
-				rt.Debugf("Need to sync, because existing Git module: " + targetDir + " has commit " + targetHash + " and the to be synced commit is: " + commitHash)
 			}
 		}
-
-	}
-	if needToSync && er.returnCode == 0 {
-		rt.Mutex.Lock()
-		rt.Infof("Need to sync " + targetDir)
-		rt.NeedSyncDirs = append(rt.NeedSyncDirs, targetDir)
-		if _, ok := rt.NeedSyncEnvs[correspondingPuppetEnvironment]; !ok {
-			rt.NeedSyncEnvs[correspondingPuppetEnvironment] = rt.empty
-		}
-		rt.NeedSyncGitCount++
-		rt.Mutex.Unlock()
-		moduleDir := "modules"
-		purgeWholeEnvDir := true
-		// check if it is a control repo and already exists
-		if isControlRepo && isDir(targetDir) {
-			// then check if it contains a Puppetfile
-			gitShowCmd := "git --git-dir " + srcDir + " show " + gitModule.tree + ":Puppetfile"
-			executeResult := rt.executeCommand(gitShowCmd, "", rt.Config.Timeout, true, false)
-			rt.Debugf("Executing " + gitShowCmd)
-			if executeResult.returnCode != 0 {
-				purgeWholeEnvDir = true
-			} else {
-				purgeWholeEnvDir = false
-				lines := strings.Split(executeResult.output, "\n")
-				for _, line := range lines {
-					if m := reModuledir.FindStringSubmatch(line); len(m) > 1 {
-						// moduledir CLI parameter override
-						if len(rt.ModuleDir) != 0 {
-							moduleDir = rt.ModuleDir
-						} else {
-							moduleDir = normalizeDir(m[1])
-						}
-					}
-				}
-			}
-		}
-		// if so delete everything except the moduledir where the Puppet modules reside
-		// else simply delete the whole dir and check it out again
-		if purgeWholeEnvDir {
-			rt.purgeDir(targetDir, "need to sync")
+	} else {
+		targetHashByte, _ := os.ReadFile(hashFile)
+		targetHash := string(targetHashByte)
+		rt.Debugf("string content of " + hashFile + " is: " + targetHash)
+		if targetHash == commitHash {
+			needToSync = false
+			rt.Debugf("Skipping, because no diff found between " + srcDir + "(" + commitHash + ") and " + targetDir + "(" + targetHash + ")")
 		} else {
-			rt.Infof("Detected control repo change, but trying to preserve module dir " + filepath.Join(targetDir, moduleDir))
-			rt.purgeControlRepoExceptModuledir(targetDir, moduleDir)
+			rt.Debugf("Need to sync, because existing Git module: " + targetDir + " has commit " + targetHash + " and the to be synced commit is: " + commitHash)
 		}
+	}
+	if !needToSync {
+		return true
+	}
 
-		if !rt.DryRun && !rt.Config.CloneGitModules || isControlRepo {
-			if rt.PFMode {
-				rt.purgeDir(targetDir, "git dir with changes in -puppetfile mode")
-			}
-			rt.checkDirAndCreate(targetDir, "git dir")
-			gitArchiveArgs := []string{"--git-dir", srcDir, "archive", gitModule.tree}
-			cmd := exec.Command("git", gitArchiveArgs...)
-			rt.Debugf("Executing git --git-dir " + srcDir + " archive " + gitModule.tree)
-			cmdOut, err := cmd.StdoutPipe()
-			if err != nil {
-				if gitModule.ignoreUnreachable {
-					rt.Infof("Failed to populate module " + targetDir + " but ignore-unreachable is set. Continuing...")
-					return false
-				}
-				rt.Fatalf("syncToModuleDir(): Failed to execute command: git --git-dir " + srcDir + " archive " + gitModule.tree + " Error: " + err.Error())
-			}
-			_ = cmd.Start() // FIXME: error should be handled
+	rt.Mutex.Lock()
+	rt.Infof("Need to sync " + targetDir)
+	rt.NeedSyncDirs = append(rt.NeedSyncDirs, targetDir)
+	if _, ok := rt.NeedSyncEnvs[correspondingPuppetEnvironment]; !ok {
+		rt.NeedSyncEnvs[correspondingPuppetEnvironment] = rt.empty
+	}
+	rt.NeedSyncGitCount++
+	rt.Mutex.Unlock()
 
-			before := time.Now()
-			rt.unTar(cmdOut, targetDir)
-			duration := time.Since(before).Seconds()
-			rt.Mutex.Lock()
-			rt.IoGitTime += duration
-			rt.Mutex.Unlock()
+	// if an existing control repo contains a Puppetfile, delete everything
+	// except the moduledir where the Puppet modules reside, else simply
+	// delete the whole dir and export it again
+	if moduleDir, ok := rt.preservableModuleDir(revision, targetDir, isControlRepo); ok {
+		rt.Infof("Detected control repo change, but trying to preserve module dir " + filepath.Join(targetDir, moduleDir))
+		rt.purgeControlRepoExceptModuledir(targetDir, moduleDir)
+	} else {
+		rt.purgeDir(targetDir, "need to sync")
+	}
 
-			err = cmd.Wait()
-			if err != nil {
-				rt.Fatalf("syncToModuleDir(): Failed to execute command: git --git-dir " + srcDir + " archive " + gitModule.tree + " Error: " + err.Error())
-				//"\nIf you are using GitLab please ensure that you've added your deploy key to your repository." +
-				//"\nThe Puppet environment which is using this unresolveable repository is " + correspondingPuppetEnvironment)
-			}
+	if rt.Config.CloneGitModules && !isControlRepo {
+		return rt.doMirrorOrUpdate(gitModule, targetDir, 0)
+	}
+	if rt.DryRun && !isControlRepo {
+		return true
+	}
 
-			rt.Verbosef("syncToModuleDir(): Executing git --git-dir " + srcDir + " archive " + gitModule.tree + " took " + strconv.FormatFloat(duration, 'f', 5, 64) + "s")
+	if rt.PFMode {
+		rt.purgeDir(targetDir, "git dir with changes in -puppetfile mode")
+	}
+	rt.checkDirAndCreate(targetDir, "git dir")
+	before := time.Now()
+	err = rt.gitOperation("Exporting "+gitModule.tree+" of "+srcDir+" to "+targetDir, gitModule.ignoreUnreachable, func(context.Context) error {
+		return revision.Export(targetDir, gitmodule.ExportOptions{Skip: rt.matchSkiplistContent})
+	})
+	rt.Mutex.Lock()
+	rt.IoGitTime += time.Since(before).Seconds()
+	rt.Mutex.Unlock()
+	if err != nil {
+		if gitModule.ignoreUnreachable {
+			rt.Infof("Failed to populate module " + targetDir + " but ignore-unreachable is set. Continuing...")
+			return false
+		}
+		rt.Fatalf("syncToModuleDir(): Failed to export " + gitModule.tree + " of " + srcDir + " to " + targetDir + " Error: " + err.Error())
+		return false
+	}
 
-			commitHash := strings.TrimSuffix(er.output, "\n")
-			if isControlRepo {
-				rt.Debugf("Writing to deploy file " + deployFile)
-				dr := DeployResult{
-					Name:      gitModule.tree,
-					Signature: commitHash,
-					StartedAt: startedAt,
-				}
-				rt.writeStructJSONFile(deployFile, dr)
-			} else {
-				rt.Debugf("Writing hash " + commitHash + " from command " + revParseCmd + " to " + hashFile)
-				f, _ := os.Create(hashFile)
-				defer func() { _ = f.Close() }()
-				_, _ = f.WriteString(commitHash) // FIXME: error should be handled
-				_ = f.Sync()                     // FIXME: error should be handled
-			}
-
-		} else if rt.Config.CloneGitModules {
-			return rt.doMirrorOrUpdate(gitModule, targetDir, 0)
+	if isControlRepo {
+		rt.Debugf("Writing to deploy file " + deployFile)
+		rt.writeStructJSONFile(deployFile, DeployResult{
+			Name:      gitModule.tree,
+			Signature: commitHash,
+			StartedAt: startedAt,
+		})
+	} else {
+		rt.Debugf("Writing hash " + commitHash + " of " + gitModule.tree + " to " + hashFile)
+		if err := os.WriteFile(hashFile, []byte(commitHash), 0o644); err != nil {
+			rt.Fatalf("syncToModuleDir(): Failed to write " + hashFile + " Error: " + err.Error())
+			return false
 		}
 	}
 	return true
 }
 
-func (rt *Runtime) detectDefaultBranch(gitDir string) string {
-	remoteShowOriginCmd := "git ls-remote --symref " + gitDir
-	er := rt.executeCommand(remoteShowOriginCmd, "", rt.Config.Timeout, false, false)
-	foundRefs := strings.Split(er.output, "\n")
-	if len(foundRefs) < 1 {
-		rt.Fatalf("Unable to detect default branch for git repository with command git ls-remote --symref " + gitDir)
+// preservableModuleDir returns the moduledir of the Puppetfile in revision
+// if targetDir is an existing control repository environment, whose module
+// directory can be kept while the rest of the environment is replaced.
+func (rt *Runtime) preservableModuleDir(revision *gitmodule.Revision, targetDir string, isControlRepo bool) (string, bool) {
+	if !isControlRepo || !isDir(targetDir) {
+		return "", false
 	}
-	// should look like this:
-	// ref: refs/heads/main\tHEAD
-	headBranchParts := strings.Split(foundRefs[0], "\t")
-	defaultBranch := strings.TrimPrefix(string(headBranchParts[0]), "ref: refs/heads/")
-	//fmt.Println(defaultBranch)
-	return defaultBranch
+	rt.Debugf("Reading Puppetfile of " + revision.Name())
+	content, err := revision.ReadFile("Puppetfile")
+	if err != nil {
+		if !errors.Is(err, gitmodule.ErrNotFound) {
+			rt.Debugf("Failed to read Puppetfile: " + err.Error())
+		}
+		return "", false
+	}
+	moduleDir := "modules"
+	for _, line := range strings.Split(string(content), "\n") {
+		if m := reModuledir.FindStringSubmatch(line); len(m) > 1 {
+			// moduledir CLI parameter override
+			if len(rt.ModuleDir) != 0 {
+				moduleDir = rt.ModuleDir
+			} else {
+				moduleDir = normalizeDir(m[1])
+			}
+		}
+	}
+	return moduleDir, true
 }
 
-func (rt *Runtime) detectGitRemoteURLChange(d string, url string) bool {
-	gitRemoteCmd := "git --git-dir " + d + " remote -v"
+// detectDefaultBranch returns the branch HEAD of the repository in gitDir
+// points to, or an empty string if it can not be determined.
+func (rt *Runtime) detectDefaultBranch(gitDir string) string {
+	var branch string
+	err := withRepository(gitDir, func(repo *gitmodule.Repository) error {
+		var err error
+		branch, err = repo.DefaultBranch()
+		return err
+	})
+	if err != nil {
+		rt.Debugf("Unable to detect default branch of git repository " + gitDir + ": " + err.Error())
+	}
+	return branch
+}
 
-	er := rt.executeCommand(gitRemoteCmd, "", rt.Config.Timeout, false, false)
-	if er.returnCode != 0 {
-		rt.Warnf("WARN: Could not detect remote URL for git repository " + d + " trying to purge it and mirror it again")
+// detectGitRemoteURLChange reports whether the repository in dir does not
+// use url as its remote (anymore) or its remote can not be determined.
+func (rt *Runtime) detectGitRemoteURLChange(dir string, url string) bool {
+	var configuredRemote string
+	err := withRepository(dir, func(repo *gitmodule.Repository) error {
+		var err error
+		configuredRemote, err = repo.RemoteURL()
+		return err
+	})
+	if err != nil {
+		rt.Warnf("WARN: Could not detect remote URL for git repository " + dir + " trying to purge it and mirror it again")
 		return true
 	}
-
-	f := strings.Fields(er.output)
-	if len(f) < 3 {
-		rt.Warnf("WARN: Could not detect remote URL for git repository " + d + " trying to purge it and mirror it again")
-		return true
-	}
-	configuredRemote := f[1]
 	return configuredRemote != url
+}
+
+// gitRefNames returns the branch names of the repository in gitDir,
+// followed by its tag names if tags is set.
+func (rt *Runtime) gitRefNames(gitDir string, tags bool) []string {
+	var names []string
+	err := withRepository(gitDir, func(repo *gitmodule.Repository) error {
+		branches, err := repo.Branches()
+		if err != nil {
+			return err
+		}
+		names = branches
+		if tags {
+			tagNames, err := repo.Tags()
+			if err != nil {
+				return err
+			}
+			names = append(names, tagNames...)
+		}
+		return nil
+	})
+	if err != nil {
+		rt.Fatalf("Failed to list branches of git repository " + gitDir + " Error: " + err.Error())
+		return nil
+	}
+	return names
 }
