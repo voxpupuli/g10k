@@ -3,16 +3,14 @@ package g10k
 import (
 	"os"
 	"reflect"
+	"syscall"
 	"testing"
 	"time"
 )
 
 func TestMain(m *testing.M) {
-	_ = os.Setenv("GIT_CONFIG_COUNT", "2")
-	_ = os.Setenv("GIT_CONFIG_KEY_0", "maintenance.auto")
-	_ = os.Setenv("GIT_CONFIG_VALUE_0", "false")
-	_ = os.Setenv("GIT_CONFIG_KEY_1", "gc.auto")
-	_ = os.Setenv("GIT_CONFIG_VALUE_1", "0")
+	// deployed file modes depend on the umask, the snapshots expect 022
+	syscall.Umask(0o022)
 	os.Exit(m.Run())
 }
 
@@ -20,7 +18,7 @@ func TestExecuteCommandTimeout(t *testing.T) {
 	rt := NewRuntime(Options{})
 
 	before := time.Now()
-	er := rt.executeCommand("sleep 5", "", 1, true, false)
+	er := rt.executeCommand("sleep 5", "", 1, true)
 	elapsed := time.Since(before)
 	if er.returnCode == 0 {
 		t.Error("executeCommand() should fail when the command exceeds the given timeout")
@@ -29,7 +27,7 @@ func TestExecuteCommandTimeout(t *testing.T) {
 		t.Errorf("executeCommand() should have killed the command after about 1s, but took %s", elapsed)
 	}
 
-	er = rt.executeCommand("sleep 1", "", 0, true, false)
+	er = rt.executeCommand("sleep 1", "", 0, true)
 	if er.returnCode != 0 {
 		t.Errorf("executeCommand() should not enforce a timeout when timeout is 0, but got return code %d and output %s", er.returnCode, er.output)
 	}

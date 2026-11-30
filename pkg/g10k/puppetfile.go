@@ -56,22 +56,11 @@ func (rt *Runtime) resolvePuppetEnvironment(tags bool, outputNameTag string) err
 			controlRepoGit.privateKey = sa.PrivateKey
 			if success := rt.doMirrorOrUpdate(controlRepoGit, workDir, 0); success {
 
-				// get all branches
-				er := rt.executeCommand("git --git-dir "+workDir+" branch", "", rt.Config.Timeout, false, false)
-				outputBranches := er.output
-				outputTags := ""
-
-				if tags {
-					er := rt.executeCommand("git --git-dir "+workDir+" tag", "", rt.Config.Timeout, false, false)
-					outputTags = er.output
-				}
-
-				branches := strings.Split(strings.TrimSpace(outputBranches+outputTags), "\n")
+				branches := rt.gitRefNames(workDir, tags)
 
 				foundBranch := false
 				prefix := rt.resolveSourcePrefix(source, sa)
 				for _, branch := range branches {
-					branch = strings.TrimLeft(branch, "* ")
 					reInvalidCharacters := regexp.MustCompile(`\W`)
 					if sa.AutoCorrectEnvironmentNames == "error" && reInvalidCharacters.MatchString(branch) {
 						rt.Warnf("Ignoring branch " + branch + ", because it contains invalid characters")
@@ -502,7 +491,7 @@ func (rt *Runtime) skipBasedOnFilterCommand(branch string, sourceName string, sa
 	branchFilterCommand = strings.ReplaceAll(branchFilterCommand, "$G10K_NAME", sourceName)
 	branchFilterCommand = strings.ReplaceAll(branchFilterCommand, "$GIT_DIR", workDir)
 	rt.Debugf("executing filter_command: " + branchFilterCommand)
-	er := rt.executeCommand(branchFilterCommand, "", 30, true, false)
+	er := rt.executeCommand(branchFilterCommand, "", 30, true)
 	if rt.Debug {
 		fmt.Printf("filter_command %s result: %+v", branchFilterCommand, er)
 	}

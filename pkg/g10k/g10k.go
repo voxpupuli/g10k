@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -39,16 +38,15 @@ type Options struct {
 	CacheDir    string // former cacheDirParam
 	Tags        bool
 	// behaviour toggles
-	Force                       bool
-	DryRun                      bool
-	Validate                    bool
-	Check4Update                bool
-	CheckSum                    bool
-	CloneGit                    bool
-	UseMove                     bool
-	UseCacheFallback            bool
-	RetryGitCommands            bool
-	GitObjectSyntaxNotSupported bool
+	Force            bool
+	DryRun           bool
+	Validate         bool
+	Check4Update     bool
+	CheckSum         bool
+	CloneGit         bool
+	UseMove          bool
+	UseCacheFallback bool
+	RetryGitCommands bool
 	// verbosity
 	Debug   bool
 	Verbose bool
@@ -115,32 +113,31 @@ type LatestForgeModules struct {
 
 // ConfigSettings contains the key value pairs from the g10k config file
 type ConfigSettings struct {
-	CacheDir                    string `yaml:"cachedir"`
-	ForgeCacheDir               string
-	ModulesCacheDir             string
-	EnvCacheDir                 string
-	Git                         Git
-	Sources                     map[string]Source
-	Timeout                     int            `yaml:"timeout"`
-	IgnoreUnreachableModules    bool           `yaml:"ignore_unreachable_modules"`
-	Maxworker                   int            `yaml:"maxworker"`
-	MaxExtractworker            int            `yaml:"maxextractworker"`
-	UseCacheFallback            bool           `yaml:"use_cache_fallback"`
-	RetryGitCommands            bool           `yaml:"retry_git_commands"`
-	GitObjectSyntaxNotSupported bool           `yaml:"git_object_syntax_not_supported"`
-	PostRunCommand              []string       `yaml:"postrun"`
-	Deploy                      DeploySettings `yaml:"deploy"`
-	PurgeLevels                 []string       `yaml:"purge_levels"`
-	PurgeAllowList              []string       `yaml:"purge_allowlist"`
-	DeploymentPurgeAllowList    []string       `yaml:"deployment_purge_allowlist"`
-	WriteLock                   string         `yaml:"write_lock"`
-	GenerateTypes               bool           `yaml:"generate_types"`
-	PuppetPath                  string         `yaml:"puppet_path"`
-	PurgeSkiplist               []string       `yaml:"purge_skiplist"`
-	CloneGitModules             bool           `yaml:"clone_git_modules"`
-	ForgeBaseURL                string         `yaml:"forge_base_url"`
-	ForgeCacheTTLString         string         `yaml:"forge_cache_ttl"`
-	ForgeCacheTTL               time.Duration
+	CacheDir                 string `yaml:"cachedir"`
+	ForgeCacheDir            string
+	ModulesCacheDir          string
+	EnvCacheDir              string
+	Git                      Git
+	Sources                  map[string]Source
+	Timeout                  int            `yaml:"timeout"`
+	IgnoreUnreachableModules bool           `yaml:"ignore_unreachable_modules"`
+	Maxworker                int            `yaml:"maxworker"`
+	MaxExtractworker         int            `yaml:"maxextractworker"`
+	UseCacheFallback         bool           `yaml:"use_cache_fallback"`
+	RetryGitCommands         bool           `yaml:"retry_git_commands"`
+	PostRunCommand           []string       `yaml:"postrun"`
+	Deploy                   DeploySettings `yaml:"deploy"`
+	PurgeLevels              []string       `yaml:"purge_levels"`
+	PurgeAllowList           []string       `yaml:"purge_allowlist"`
+	DeploymentPurgeAllowList []string       `yaml:"deployment_purge_allowlist"`
+	WriteLock                string         `yaml:"write_lock"`
+	GenerateTypes            bool           `yaml:"generate_types"`
+	PuppetPath               string         `yaml:"puppet_path"`
+	PurgeSkiplist            []string       `yaml:"purge_skiplist"`
+	CloneGitModules          bool           `yaml:"clone_git_modules"`
+	ForgeBaseURL             string         `yaml:"forge_base_url"`
+	ForgeCacheTTLString      string         `yaml:"forge_cache_ttl"`
+	ForgeCacheTTL            time.Duration
 }
 
 // DeploySettings is a struct for settings for controlling how g10k deploys behave.
@@ -274,10 +271,6 @@ func Run(opts Options) (int, error) {
 		opts.DryRun = true
 	}
 
-	if _, err := exec.LookPath("git"); err != nil {
-		return 1, fmt.Errorf("could not find `git` executable in PATH")
-	}
-
 	rt := NewRuntime(opts)
 
 	if opts.ConfigFile != "" {
@@ -335,7 +328,7 @@ func Run(opts Options) (int, error) {
 		forgeCachedir := rt.checkDirAndCreate(filepath.Join(cachedir, "forge"), "default in pfMode")
 		modulesCacheDir := rt.checkDirAndCreate(filepath.Join(cachedir, "modules"), "default in pfMode")
 		envsCacheDir := rt.checkDirAndCreate(filepath.Join(cachedir, "environments"), "default in pfMode")
-		rt.Config = ConfigSettings{CacheDir: cachedir, ForgeCacheDir: forgeCachedir, ModulesCacheDir: modulesCacheDir, EnvCacheDir: envsCacheDir, Sources: sm, Timeout: 5, ForgeBaseURL: "https://forgeapi.puppet.com", Maxworker: rt.MaxWorker, UseCacheFallback: rt.UseCacheFallback, MaxExtractworker: rt.MaxExtractWorker, RetryGitCommands: rt.RetryGitCommands, GitObjectSyntaxNotSupported: rt.GitObjectSyntaxNotSupported}
+		rt.Config = ConfigSettings{CacheDir: cachedir, ForgeCacheDir: forgeCachedir, ModulesCacheDir: modulesCacheDir, EnvCacheDir: envsCacheDir, Sources: sm, Timeout: 5, ForgeBaseURL: "https://forgeapi.puppet.com", Maxworker: rt.MaxWorker, UseCacheFallback: rt.UseCacheFallback, MaxExtractworker: rt.MaxExtractWorker, RetryGitCommands: rt.RetryGitCommands}
 		// default purge_levels
 		rt.Config.PurgeLevels = []string{"puppetfile"}
 		if rt.CloneGit {

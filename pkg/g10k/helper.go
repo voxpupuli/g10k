@@ -170,7 +170,7 @@ func (rt *Runtime) purgeDir(dir string, callingFunction string) {
 	}
 }
 
-func (rt *Runtime) executeCommand(command string, commandDir string, timeout int, allowFail bool, disableHttpProxy bool) ExecResult {
+func (rt *Runtime) executeCommand(command string, commandDir string, timeout int, allowFail bool) ExecResult {
 	if len(commandDir) > 0 {
 		rt.Debugf("Executing " + command + " in cwd " + commandDir)
 	} else {
@@ -199,15 +199,6 @@ func (rt *Runtime) executeCommand(command string, commandDir string, timeout int
 	execCommand.WaitDelay = 5 * time.Second
 	if len(commandDir) > 0 {
 		execCommand.Dir = commandDir
-	}
-	if disableHttpProxy {
-		rt.Debugf("found matching NO_PROXY URL, trying to disable http_proxy and https_proxy env variables for " + command)
-		// execCommand.Env = append(os.Environ(), "http_proxy=")
-		// execCommand.Env = append(os.Environ(), "https_proxy=")
-		_ = os.Unsetenv("http_proxy")  // FIXME: error should be handled
-		_ = os.Unsetenv("https_proxy") // FIXME: error should be handled
-		_ = os.Unsetenv("HTTP_PROXY")  // FIXME: error should be handled
-		_ = os.Unsetenv("HTTPS_PROXY") // FIXME: error should be handled
 	}
 	execCommand.Env = os.Environ()
 	out, err := execCommand.CombinedOutput()
@@ -336,7 +327,7 @@ func (rt *Runtime) checkForAndExecutePostrunCommand() {
 		postrunCommandString = strings.ReplaceAll(postrunCommandString, "$modifiedenvs", needSyncEnvText)
 		postrunCommandString = strings.ReplaceAll(postrunCommandString, "$branchparam", rt.Branch)
 
-		er := rt.executeCommand(postrunCommandString, "", rt.Config.Timeout, false, false)
+		er := rt.executeCommand(postrunCommandString, "", rt.Config.Timeout, false)
 		rt.Debugf("postrun command '" + postrunCommandString + "' terminated with exit code " + strconv.Itoa(er.returnCode))
 	}
 }
@@ -436,27 +427,4 @@ func stripComponent(component string, env string) string {
 	} else {
 		return strings.TrimPrefix(env, component)
 	}
-}
-
-func (rt *Runtime) matchGitRemoteURLNoProxy(url string) bool {
-	noProxy := os.Getenv("NO_PROXY")
-	for _, np := range strings.Split(noProxy, ",") {
-		if len(np) > 0 {
-			if strings.Contains(url, np) {
-				rt.Debugf("found NO_PROXY setting: " + np + " matching  " + url)
-				return true
-			}
-		}
-	}
-	// do the same for lower case environment variable name
-	noProxyL := os.Getenv("no_proxy")
-	for _, np := range strings.Split(noProxyL, ",") {
-		if len(np) > 0 {
-			if strings.Contains(url, np) {
-				rt.Debugf("found no_proxy setting: " + np + " matching  " + url)
-				return true
-			}
-		}
-	}
-	return false
 }

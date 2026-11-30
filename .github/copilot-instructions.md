@@ -12,7 +12,8 @@ g10k is a high-performance Go implementation of r10k for Puppet environment depl
 - **config.go** - YAML config parsing (`readConfigfile()`), handles r10k-style Ruby symbols (`:cachedir`)
 - **puppetfile.go** - Puppetfile parser and environment resolver (`resolvePuppetEnvironment()`, `resolvePuppetfile()`)
 - **forge.go** - Puppetlabs Forge API client, module download/caching (`queryForgeAPI()`, `downloadForgeModule()`)
-- **git.go** - Git operations with SSH key support (`doMirrorOrUpdate()`, `syncToModuleDir()`)
+- **git.go** - Git orchestration with SSH key support (`doMirrorOrUpdate()`, `syncToModuleDir()`), runs operations via `gitOperation()` for timeout and logging
+- **gitmodule/** - Git implementation on top of go-git, no git binary is executed. `Mirror()`/`Clone()`/`Open()` return a `*Repository` (`Update`, `Checkout`, `Resolve`, `Branches`, `Tags`, `DefaultBranch`, `RemoteURL`); `Resolve()` returns a `*Revision` (`ID`, `ReadFile`, `Export`). The package doc lists the git command equivalents and accepted deviations
 - **helper.go** - Logging (`Debugf`, `Verbosef`, `Fatalf`), file utilities, command execution
 - **modules.go** - Tar extraction for Forge modules
 

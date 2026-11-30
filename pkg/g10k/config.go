@@ -73,10 +73,6 @@ func (rt *Runtime) readConfigfile(configFile string) (ConfigSettings, error) {
 		config.RetryGitCommands = true
 	}
 
-	if rt.GitObjectSyntaxNotSupported {
-		config.GitObjectSyntaxNotSupported = true
-	}
-
 	// set default max Go routines for Forge and Git module resolution if none is given
 	if config.Maxworker <= 0 {
 		config.Maxworker = rt.MaxWorker

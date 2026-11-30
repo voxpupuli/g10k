@@ -23,10 +23,9 @@ func (rt *Runtime) unTar(r io.Reader, targetBaseDir string) {
 
 		// get the individual filename and extract to the current directory
 		filename := header.Name
-		// check if currently extracting archive is a forge or a git module
-		// we need to remove the module name from the filename otherwise the skiplist pattern would not match
-		// e.g puppetlabs-stdlib-6.0.0/MAINTAINERS.md for a forge module
-		// and MAINTAINERS.md for a git module
+		// forge module archives contain a top level directory named after the module release,
+		// which needs to be removed from the filename otherwise the skiplist pattern would not match
+		// e.g puppetlabs-stdlib-6.0.0/MAINTAINERS.md
 		skiplistFilename := filename
 		if targetBaseDir == rt.Config.ForgeCacheDir {
 			skiplistFilenameComponents := strings.SplitAfterN(filename, "/", 2)
@@ -107,10 +106,9 @@ func (rt *Runtime) unTar(r io.Reader, targetBaseDir string) {
 			rt.Fatalf(funcName + "(): Unable to untar type: " + string(header.Typeflag) + " in file " + filename)
 		}
 	}
-	// tarball produced by git archive has trailing nulls in the stream which are not
-	// read by the module, when removed this can cause the git archive to hang trying
-	// to output the nulls into a full pipe buffer, avoid this by discarding the rest
-	// until the stream ends.
+	// tarballs have trailing padding which is not read by the tar reader. When
+	// streaming from a pipe the writer would block on a full pipe buffer, avoid
+	// this by discarding the rest until the stream ends.
 	buf := make([]byte, 4096)
 	nread, err := r.Read(buf)
 	for nread > 0 && err == nil {
