@@ -398,36 +398,33 @@ func (rt *Runtime) resolvePuppetfile(allPuppetfiles map[string]Puppetfile) error
 					targetDir = filepath.Join(basedir, normalizeDir(gitModule.installPath), gitName)
 				}
 				targetDir = normalizeDir(targetDir)
-				success := false
-
-				if gitModule.link {
-					rt.Debugf("Trying to resolve " + moduleCacheDir + " with branch " + tree)
-					gitModule.tree = tree
-					success = rt.syncToModuleDir(gitModule, moduleCacheDir, targetDir, env)
+				tryTree := func(ref string) bool {
+					rt.Debugf("Trying to resolve " + moduleCacheDir + " with branch " + ref)
+					gitModule.tree = ref
+					return rt.syncToModuleDir(gitModule, moduleCacheDir, targetDir, env)
 				}
 
-				if len(gitModule.fallback) > 0 {
-					if !success {
-						for i, fallbackBranch := range gitModule.fallback {
-							if i == len(gitModule.fallback)-1 {
-								// last try
-								gitModule.ignoreUnreachable = true
-							}
-							rt.Debugf("Trying to resolve " + moduleCacheDir + " with branch " + fallbackBranch)
-							gitModule.tree = fallbackBranch
-							success = rt.syncToModuleDir(gitModule, moduleCacheDir, targetDir, env)
-							if success {
-								break
-							}
+				// An explicit branch/commit/tag/ref or link mode takes priority over fallback/default_branch.
+				// Without any of those, the detected default branch is tried only if no fallback is configured.
+				success := false
+				if gitModule.link || gitModule.hasExplicitRef() || len(gitModule.fallback) == 0 {
+					success = tryTree(tree)
+				}
+
+				if !success {
+					for i, fallbackBranch := range gitModule.fallback {
+						if i == len(gitModule.fallback)-1 {
+							// last try
+							gitModule.ignoreUnreachable = true
 						}
-						// possible TODO: shouldn't this fail if all fallback branches fail?
+						if success = tryTree(fallbackBranch); success {
+							break
+						}
 					}
-				} else {
-					gitModule.tree = tree
-					success = rt.syncToModuleDir(gitModule, moduleCacheDir, targetDir, env)
-					if !success && !rt.Config.IgnoreUnreachableModules {
-						rt.Fatalf("Failed to resolve git module '" + gitName + "' with repository " + gitModule.git + " and branch/reference '" + tree + "' used in control repository branch '" + pf.sourceBranch + "' or Puppet environment '" + env + "'")
-					}
+				}
+
+				if !success && !rt.Config.IgnoreUnreachableModules && !pf.gitModules[gitName].ignoreUnreachable {
+					rt.Fatalf("Failed to resolve git module '" + gitName + "' with repository " + gitModule.git + " and branch/reference '" + tree + "' used in control repository branch '" + pf.sourceBranch + "' or Puppet environment '" + env + "'")
 				}
 
 				// remove this module from the exisitingModuleDirs map
