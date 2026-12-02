@@ -26,7 +26,10 @@ func (rt *Runtime) initDeployResultFile(deployFile string, name string, signatur
 // never wrote its deploy file (or failed before finishing) is left untouched.
 // An empty puppetfilePath skips the Puppetfile checksum, e.g. for Puppet
 // environments without a Puppetfile.
-func (rt *Runtime) finishDeployResultFile(deployFile string, gitDir string, gitURL string, puppetfilePath string) {
+// The pf of the deployed environment is used to add per-module deploy details
+// when they are enabled, see reportModules(). Environments without a Puppetfile
+// pass a Puppetfile without module maps, so no modules are added.
+func (rt *Runtime) finishDeployResultFile(deployFile string, gitDir string, gitURL string, puppetfilePath string, pf Puppetfile) {
 	if !fileExists(deployFile) {
 		return
 	}
@@ -39,6 +42,9 @@ func (rt *Runtime) finishDeployResultFile(deployFile string, gitDir string, gitU
 	}
 	dr.GitDir = gitDir
 	dr.GitURL = gitURL
+	if modules := rt.collectDeployModules(pf); len(modules) > 0 {
+		dr.Modules = modules
+	}
 	rt.writeStructJSONFile(deployFile, dr)
 }
 

@@ -169,7 +169,7 @@ func (rt *Runtime) resolvePuppetEnvironment(tags bool, outputNameTag string) err
 							if !fileExists(pf) {
 								rt.Debugf("resolvePuppetEnvironment(): Skipping branch " + source + "_" + branch + " because " + pf + " does not exist")
 								deployFile := filepath.Join(targetDir, ".g10k-deploy.json")
-								rt.finishDeployResultFile(deployFile, sa.Basedir, sa.Remote, "")
+								rt.finishDeployResultFile(deployFile, sa.Basedir, sa.Remote, "", Puppetfile{source: source, workDir: normalizeDir(targetDir), controlRepoBranch: branch, gitURL: sa.Remote})
 							} else {
 								puppetfile, err := rt.readPuppetfile(pf, sa.PrivateKey, source, branch, sa.ForceForgeVersions)
 								if err != nil {
@@ -421,6 +421,10 @@ func (rt *Runtime) resolvePuppetfile(allPuppetfiles map[string]Puppetfile) error
 					}
 				}
 
+				if success {
+					rt.recordResolvedGitRef(targetDir, gitModule.tree)
+				}
+
 				// remove this module from the exisitingModuleDirs map
 				moduleDirectory := filepath.Join(moduleDir, gitName)
 				if len(gitModule.installPath) > 0 {
@@ -471,7 +475,7 @@ func (rt *Runtime) resolvePuppetfile(allPuppetfiles map[string]Puppetfile) error
 
 	for _, pf := range allPuppetfiles {
 		deployFile := filepath.Join(pf.workDir, ".g10k-deploy.json")
-		rt.finishDeployResultFile(deployFile, pf.gitDir, pf.gitURL, pf.puppetfilePath)
+		rt.finishDeployResultFile(deployFile, pf.gitDir, pf.gitURL, pf.puppetfilePath, pf)
 	}
 	return nil
 }

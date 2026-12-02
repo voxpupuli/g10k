@@ -49,6 +49,9 @@ type Options struct {
 	UseCacheFallback            bool
 	RetryGitCommands            bool
 	GitObjectSyntaxNotSupported bool
+	// ReportModules adds per-module deploy details (deployed ref and version)
+	// to the .g10k-deploy.json written by every deployment
+	ReportModules bool
 	// verbosity
 	Debug   bool
 	Verbose bool
@@ -66,10 +69,11 @@ type Options struct {
 // Construct one per invocation with NewRuntime(opts).
 type Runtime struct {
 	Options
-	Config        ConfigSettings
-	tarballClient *http.Client
-	Mutex         sync.Mutex
-	empty         struct{}
+	Config          ConfigSettings
+	tarballClient   *http.Client
+	Mutex           sync.Mutex
+	resolvedGitRefs map[string]string
+	empty           struct{}
 
 	SyncGitCount         int
 	SyncForgeCount       int
@@ -106,6 +110,13 @@ func NewRuntime(opts Options) *Runtime {
 	}
 }
 
+// reportModules reports whether per-module deploy details should be written
+// to the .g10k-deploy.json, enabled by the -report-modules parameter or the
+// report_modules config setting.
+func (rt *Runtime) reportModules() bool {
+	return rt.ReportModules || rt.Config.ReportModules
+}
+
 // LatestForgeModules contains a map of unique Forge modules
 // that should be the latest versions of them
 type LatestForgeModules struct {
@@ -126,6 +137,7 @@ type ConfigSettings struct {
 	Maxworker                   int            `yaml:"maxworker"`
 	MaxExtractworker            int            `yaml:"maxextractworker"`
 	UseCacheFallback            bool           `yaml:"use_cache_fallback"`
+	ReportModules               bool           `yaml:"report_modules"`
 	RetryGitCommands            bool           `yaml:"retry_git_commands"`
 	GitObjectSyntaxNotSupported bool           `yaml:"git_object_syntax_not_supported"`
 	PostRunCommand              []string       `yaml:"postrun"`
@@ -268,6 +280,10 @@ type DeployResult struct {
 	PuppetfileChecksum string    `json:"puppetfile_checksum"`
 	GitDir             string    `json:"git_dir"`
 	GitURL             string    `json:"git_url"`
+	// Modules holds per-module deploy details (deployed ref and version),
+	// only written with the -report-modules parameter or the report_modules
+	// config setting, see collectDeployModules().
+	Modules []DeployModule `json:"modules,omitempty"`
 }
 
 func Run(opts Options) (int, error) {

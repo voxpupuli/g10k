@@ -1,0 +1,9 @@
+:cachedir: '/tmp/g10k'
+forge_cache_ttl: 24h
+report_modules: true
+
+sources:
+  example:
+    remote: 'https://github.com/xorpaul/g10k-environment.git'
+    basedir: '/tmp/example/'
+    prefix: foobar

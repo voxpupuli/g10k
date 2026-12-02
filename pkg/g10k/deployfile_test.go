@@ -2,6 +2,7 @@ package g10k
 
 import (
 	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -33,7 +34,7 @@ func TestInitAndFinishDeployResultFile(t *testing.T) {
 	startedAt := time.Now().UTC().Truncate(time.Second)
 
 	// no deploy file must be created when finishing a non-existing file
-	rt.finishDeployResultFile(filepath.Join(dir, "does-not-exist.json"), "/git/dir", "https://git.example", puppetfilePath)
+	rt.finishDeployResultFile(filepath.Join(dir, "does-not-exist.json"), "/git/dir", "https://git.example", puppetfilePath, Puppetfile{})
 	_, err := os.Stat(filepath.Join(dir, "does-not-exist.json"))
 	require.ErrorIs(t, err, os.ErrNotExist)
 
@@ -47,7 +48,7 @@ func TestInitAndFinishDeployResultFile(t *testing.T) {
 	assert.Equal(t, startedAt, dr.StartedAt)
 
 	// finish marks the deployment successful and records git and Puppetfile details
-	rt.finishDeployResultFile(deployFile, "/git/dir", "https://git.example", puppetfilePath)
+	rt.finishDeployResultFile(deployFile, "/git/dir", "https://git.example", puppetfilePath, Puppetfile{})
 	dr = rt.readDeployResultFile(deployFile)
 	assert.True(t, dr.DeploySuccess)
 	assert.False(t, dr.FinishedAt.IsZero())
@@ -62,7 +63,7 @@ func TestFinishDeployResultFileWithoutPuppetfile(t *testing.T) {
 	deployFile := filepath.Join(dir, ".g10k-deploy.json")
 	rt.initDeployResultFile(deployFile, "testenv", "somesignature", time.Now())
 
-	rt.finishDeployResultFile(deployFile, "/basedir", "https://git.example/remoterepo", "")
+	rt.finishDeployResultFile(deployFile, "/basedir", "https://git.example/remoterepo", "", Puppetfile{})
 	dr := rt.readDeployResultFile(deployFile)
 	assert.True(t, dr.DeploySuccess)
 	assert.Equal(t, "/basedir", dr.GitDir)
@@ -169,4 +170,79 @@ func TestPuppetfileModeDeployResultFailedSync(t *testing.T) {
 	assert.False(t, dr.DeploySuccess)
 	assert.True(t, dr.FinishedAt.IsZero())
 	assert.Equal(t, fmt.Sprintf("%x", sha256.Sum256([]byte(content))), dr.Signature)
+}
+
+func TestFinishDeployResultFileAddsModules(t *testing.T) {
+	dir := t.TempDir()
+	deployFile := filepath.Join(dir, ".g10k-deploy.json")
+	rt := NewRuntime(Options{ReportModules: true})
+
+	// git module deployed on disk with its resolved ref
+	gitDir := filepath.Join(dir, "modules", "mygit")
+	require.NoError(t, os.MkdirAll(gitDir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(gitDir, ".latest_commit"), []byte("abc123"), 0o644))
+	rt.recordResolvedGitRef(gitDir, "v1")
+	// forge module installed with a version differing from the pinned one -> outdated
+	writeTestForgeModule(t, filepath.Join(dir, "modules", "stdlib"), "puppetlabs", "stdlib", "8.5.0")
+	// tarball module not on disk -> missing
+
+	pf := Puppetfile{
+		workDir:        dir,
+		gitModules:     map[string]GitModule{"mygit": {git: "https://user:secret@example.com/m.git", tag: "v1", moduleDir: "modules"}},
+		forgeModules:   map[string]ForgeModule{"stdlib": {name: "stdlib", author: "puppetlabs", version: "9.0.0", moduleDir: "modules"}},
+		tarballModules: map[string]TarballModule{"apache": {name: "apache", source: "https://example.com/a.tgz", checksum: "digest", moduleDir: "modules"}},
+	}
+
+	rt.initDeployResultFile(deployFile, "testenv", "somesig", time.Now())
+	rt.finishDeployResultFile(deployFile, "/git/dir", "https://git.example", "", pf)
+	dr := rt.readDeployResultFile(deployFile)
+	require.True(t, dr.DeploySuccess)
+	require.Len(t, dr.Modules, 3)
+	// sorted by type then name: forge, git, tarball
+	stdlib := dr.Modules[0]
+	require.Equal(t, DeployTypeForge, stdlib.Type)
+	require.Equal(t, DeployStateOutdated, stdlib.State)
+	require.Equal(t, "9.0.0", stdlib.DeclaredVersion)
+	require.Equal(t, "8.5.0", stdlib.DeployedVersion)
+	mygit := dr.Modules[1]
+	require.Equal(t, DeployTypeGit, mygit.Type)
+	require.Equal(t, DeployStateDeployed, mygit.State)
+	require.Equal(t, "v1", mygit.Ref)
+	require.Equal(t, "abc123", mygit.Commit)
+	require.Equal(t, "https://user:REDACTED@example.com/m.git", mygit.URL)
+	apache := dr.Modules[2]
+	require.Equal(t, DeployTypeTarball, apache.Type)
+	require.Equal(t, DeployStateMissing, apache.State)
+	require.Equal(t, "digest", apache.Checksum)
+}
+
+func TestFinishDeployResultFileWithoutOptionOmitsModules(t *testing.T) {
+	dir := t.TempDir()
+	deployFile := filepath.Join(dir, ".g10k-deploy.json")
+	rt := deployFileTestRuntime(t)
+
+	pf := Puppetfile{workDir: dir, forgeModules: map[string]ForgeModule{"stdlib": {name: "stdlib", author: "puppetlabs", version: "9.0.0", moduleDir: "modules"}}}
+	startedAt := time.Now().UTC().Truncate(time.Second)
+	rt.initDeployResultFile(deployFile, "testenv", "somesig", startedAt)
+	rt.finishDeployResultFile(deployFile, "/git/dir", "https://git.example", "", pf)
+	dr := rt.readDeployResultFile(deployFile)
+	require.True(t, dr.DeploySuccess)
+	require.Empty(t, dr.Modules)
+	// the output must be identical to a deployment of the PR this branch is
+	// based on: the same DeployResult without the Modules field, marshaled the
+	// same way writeStructJSONFile does
+	expected, err := json.MarshalIndent(DeployResult{
+		Name:          "testenv",
+		Signature:     "somesig",
+		StartedAt:     startedAt,
+		FinishedAt:    dr.FinishedAt,
+		DeploySuccess: true,
+		GitDir:        "/git/dir",
+		GitURL:        "https://git.example",
+	}, "", "  ")
+	require.NoError(t, err)
+	actual, err := os.ReadFile(deployFile)
+	require.NoError(t, err)
+	require.JSONEq(t, string(expected), string(actual))
+	require.NotContains(t, string(actual), "modules")
 }

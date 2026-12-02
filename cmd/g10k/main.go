@@ -37,6 +37,7 @@ func main() {
 	flag.BoolVar(&opts.Validate, "validate", false, "only validate given configuration and exit")
 	flag.BoolVar(&opts.UseMove, "usemove", false, "do not use hardlinks to populate your Puppet environments with Puppetlabs Forge modules...")
 	flag.BoolVar(&opts.Check4Update, "check4update", false, "only check if there is a newer version of the Puppet module available...")
+	flag.BoolVar(&opts.ReportModules, "report-modules", false, "add per-module deploy details (deployed ref and version) to .g10k-deploy.json")
 	flag.BoolVar(&opts.CheckSum, "checksum", false, "get the md5 check sum for each Puppetlabs Forge module...")
 	flag.BoolVar(&opts.Debug, "debug", false, "log debug output, defaults to false")
 	flag.BoolVar(&opts.Verbose, "verbose", false, "log verbose output, defaults to false")
