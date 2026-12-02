@@ -3250,3 +3250,15 @@ func TestMultipleSourcesWithSameBrancheName(t *testing.T) {
 	}
 
 }
+
+func TestReportModulesSetting(t *testing.T) {
+	// yaml setting report_modules: true enables per-module deploy details in -config mode
+	rt := NewRuntime(Options{})
+	rt.Config = mustReadConfigfile(t, rt, "../../tests/TestConfigReportModules.yaml")
+	require.True(t, rt.reportModules())
+	// -report-modules flag alone (puppetfile mode with default config)
+	rt2 := NewRuntime(Options{ReportModules: true})
+	require.True(t, rt2.reportModules())
+	// default: off
+	require.False(t, NewRuntime(Options{}).reportModules())
+}

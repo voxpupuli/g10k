@@ -194,6 +194,8 @@ Usage of ./g10k:
         which Puppetfile to use in -puppetfile mode (default "./Puppetfile")
   -quiet
         no output, defaults to false
+  -report-modules
+        add per-module deploy details (deployed ref and version) to .g10k-deploy.json
   -retrygitcommands
         if g10k should purge the local repository and retry a failed git command (clone or remote update) instead of failing
   -tags
@@ -211,6 +213,30 @@ Usage of ./g10k:
 ```
 
 Regarding usage/workflow you can use the great [puppetlabs/r10k](https://github.com/puppetlabs/r10k/blob/master/doc/dynamic-environments.mkd) docs, including the [Puppetfile](https://github.com/puppetlabs/r10k/blob/master/doc/puppetfile.mkd), except for the g10k-specific extensions documented below.
+
+## Deployment report (.g10k-deploy.json)
+
+Every g10k deployment writes a `.g10k-deploy.json` file (emulating the r10k `.r10k-deploy.json`) describing what was deployed, on by default in both modes:
+
+* with `-config`, one file per Puppet environment directory. It records the deployed control repository branch (`name`), the deployed commit (`signature`) and where the control repository lives (`git_dir`, `git_url`)
+* with `-puppetfile`, one file in the current working directory. As no control repository is deployed in this mode, `signature` is the checksum of the used Puppetfile and `git_dir` and `git_url` are empty
+
+The file is written at the start of the deployment and marked `deploy_success: true` once the run finishes successfully. A deployment that fails, or is aborted, leaves the file with `deploy_success: false`. Nothing is written in `-dryrun` (and therefore `-check4update`) mode.
+
+### Per-module deploy details (`-report-modules`)
+
+The `-report-modules` parameter (or the `report_modules: true` config setting, which implies the `-config` mode) extends each `.g10k-deploy.json` with a `modules` array: one entry per module declared in the Puppetfile, with what was really deployed. This is an additive extension of the emulated r10k format: without the option the file is written exactly as before, and environments without a Puppetfile never get a `modules` key. Nothing is written in `-dryrun` (and therefore `-check4update`) mode.
+
+Each module has a `state`:
+
+- `deployed`: the module is present and matches the Puppetfile
+- `outdated`: Forge module whose installed version differs from the pinned one, or from the latest one for `latest` (the latest version is only known if the Forge was queried during the run, e.g. with `-check4update`)
+- `missing`: the module directory (or `metadata.json` for Forge modules) does not exist
+- `local`: git module declared with `:local => true`
+
+Forge modules report `declared_version`, `deployed_version` (read from the installed `metadata.json`) and `latest_version`. Git modules report the `url` and the deployed `ref` and `commit` (from `.latest_commit`, not available with `clone_git_modules`), where `ref` is the branch, tag or commit g10k really deployed, not the one requested: with `:branch => :control_branch` and `:default_branch` it is the default branch when the control branch does not exist in the module repository. Tarball modules report their `source`, `version` or `checksum`. Tarball and git modules are only checked for presence, not for content. Passwords and query strings in URLs are replaced by `REDACTED`, so the file can be shared without leaking secrets.
+
+With `-module` only the matching module is listed, matching what the run deployed.
 
 ## Tarball modules
 
