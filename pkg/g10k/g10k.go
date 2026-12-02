@@ -196,6 +196,7 @@ type Puppetfile struct {
 	workDir           string
 	gitDir            string
 	gitURL            string
+	puppetfilePath    string
 	moduleDirs        []string
 	controlRepoBranch string
 }
@@ -349,6 +350,7 @@ func Run(opts Options) (int, error) {
 		puppetfile.workDir = ""
 		pfm := make(map[string]Puppetfile)
 		pfm["cmdlineparam"] = puppetfile
+		rt.initPuppetfileModeDeployResult(puppetfile)
 		if err := rt.resolvePuppetfile(pfm); err != nil {
 			return 1, err
 		}

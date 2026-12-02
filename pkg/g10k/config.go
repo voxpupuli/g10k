@@ -196,6 +196,7 @@ func (rt *Runtime) readPuppetfile(pf string, sshKey string, source string, branc
 	if err != nil {
 		return Puppetfile{}, err
 	}
+	puppetFile.puppetfilePath = pf
 	if rt.Validate {
 		if err := rt.Validatef(); err != nil {
 			return Puppetfile{}, err

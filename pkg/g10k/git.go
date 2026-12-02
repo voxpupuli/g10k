@@ -290,13 +290,7 @@ func (rt *Runtime) syncToModuleDir(gitModule GitModule, srcDir string, targetDir
 
 			commitHash := strings.TrimSuffix(er.output, "\n")
 			if isControlRepo {
-				rt.Debugf("Writing to deploy file " + deployFile)
-				dr := DeployResult{
-					Name:      gitModule.tree,
-					Signature: commitHash,
-					StartedAt: startedAt,
-				}
-				rt.writeStructJSONFile(deployFile, dr)
+				rt.initDeployResultFile(deployFile, gitModule.tree, commitHash, startedAt)
 			} else {
 				rt.Debugf("Writing hash " + commitHash + " from command " + revParseCmd + " to " + hashFile)
 				f, _ := os.Create(hashFile)

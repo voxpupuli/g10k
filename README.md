@@ -212,6 +212,15 @@ Usage of ./g10k:
 
 Regarding usage/workflow you can use the great [puppetlabs/r10k](https://github.com/puppetlabs/r10k/blob/master/doc/dynamic-environments.mkd) docs, including the [Puppetfile](https://github.com/puppetlabs/r10k/blob/master/doc/puppetfile.mkd), except for the g10k-specific extensions documented below.
 
+## Deployment report (.g10k-deploy.json)
+
+Every g10k deployment writes a `.g10k-deploy.json` file (emulating the r10k `.r10k-deploy.json`) describing what was deployed, on by default in both modes:
+
+* with `-config`, one file per Puppet environment directory. It records the deployed control repository branch (`name`), the deployed commit (`signature`) and where the control repository lives (`git_dir`, `git_url`)
+* with `-puppetfile`, one file in the current working directory. As no control repository is deployed in this mode, `signature` is the checksum of the used Puppetfile and `git_dir` and `git_url` are empty
+
+The file is written at the start of the deployment and marked `deploy_success: true` once the run finishes successfully. A deployment that fails, or is aborted, leaves the file with `deploy_success: false`. Nothing is written in `-dryrun` (and therefore `-check4update`) mode.
+
 ## Tarball modules
 
 Direct tarballs use the r10k syntax. The optional `version` (or `checksum`)
