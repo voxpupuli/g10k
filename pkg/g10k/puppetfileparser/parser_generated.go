@@ -17,14 +17,15 @@ type pfyySymType struct {
 
 const MOD = 57346
 const MODULEDIR = 57347
-const FORGEBASEURL = 57348
-const FORGECACHETTL = 57349
-const COMMA = 57350
-const ARROW = 57351
-const NEWLINE = 57352
-const STRING = 57353
-const WORD = 57354
-const SYMBOL = 57355
+const FORGE = 57348
+const FORGEBASEURL = 57349
+const FORGECACHETTL = 57350
+const COMMA = 57351
+const ARROW = 57352
+const NEWLINE = 57353
+const STRING = 57354
+const WORD = 57355
+const SYMBOL = 57356
 
 var pfyyToknames = [...]string{
 	"$end",
@@ -32,6 +33,7 @@ var pfyyToknames = [...]string{
 	"$unk",
 	"MOD",
 	"MODULEDIR",
+	"FORGE",
 	"FORGEBASEURL",
 	"FORGECACHETTL",
 	"COMMA",
@@ -48,7 +50,7 @@ const pfyyEofCode = 1
 const pfyyErrCode = 2
 const pfyyInitialStackSize = 16
 
-//line parser.y:129
+//line parser.y:139
 
 //line yacctab:1
 var pfyyExca = [...]int8{
@@ -59,47 +61,50 @@ var pfyyExca = [...]int8{
 
 const pfyyPrivate = 57344
 
-const pfyyLast = 30
+const pfyyLast = 33
 
 var pfyyAct = [...]int8{
-	8, 14, 22, 9, 10, 11, 12, 13, 24, 25,
-	23, 7, 4, 5, 6, 20, 17, 3, 16, 15,
-	27, 26, 19, 2, 1, 21, 28, 18, 30, 29,
+	9, 16, 25, 10, 11, 12, 13, 14, 15, 27,
+	28, 26, 8, 4, 5, 6, 7, 23, 20, 3,
+	19, 18, 17, 30, 29, 22, 2, 1, 24, 31,
+	21, 33, 32,
 }
 
 var pfyyPact = [...]int16{
-	-1000, 7, -1000, -1000, -8, -8, -8, -10, 9, -1000,
-	-1000, -1000, 8, 6, 14, -1000, -1000, -1000, 5, -3,
-	-1000, 13, -1000, 11, -1000, -8, -3, -8, -1000, -1000,
-	-1000,
+	-1000, 8, -1000, -1000, -9, -9, -9, -9, -11, 11,
+	-1000, -1000, -1000, 10, 9, 7, 16, -1000, -1000, -1000,
+	-1000, 6, -3, -1000, 15, -1000, 13, -1000, -9, -3,
+	-9, -1000, -1000, -1000,
 }
 
 var pfyyPgo = [...]int8{
-	0, 0, 2, 27, 25, 24, 23,
+	0, 0, 2, 30, 28, 27, 26,
 }
 
 var pfyyR1 = [...]int8{
-	0, 5, 5, 6, 6, 6, 6, 6, 3, 3,
-	4, 4, 2, 2, 2, 2, 2, 1, 1, 1,
+	0, 5, 5, 6, 6, 6, 6, 6, 6, 3,
+	3, 4, 4, 2, 2, 2, 2, 2, 1, 1,
+	1,
 }
 
 var pfyyR2 = [...]int8{
-	0, 0, 2, 1, 3, 3, 3, 4, 0, 2,
-	1, 3, 3, 1, 1, 1, 2, 1, 1, 1,
+	0, 0, 2, 1, 3, 3, 3, 3, 4, 0,
+	2, 1, 3, 3, 1, 1, 1, 2, 1, 1,
+	1,
 }
 
 var pfyyChk = [...]int16{
-	-1000, -5, -6, 10, 5, 6, 7, 4, -1, 11,
-	12, 13, -1, -1, 11, 10, 10, 10, -3, 8,
-	10, -4, -2, 13, 11, 12, 8, 9, -1, -2,
-	-1,
+	-1000, -5, -6, 11, 5, 6, 7, 8, 4, -1,
+	12, 13, 14, -1, -1, -1, 12, 11, 11, 11,
+	11, -3, 9, 11, -4, -2, 14, 12, 13, 9,
+	10, -1, -2, -1,
 }
 
 var pfyyDef = [...]int8{
-	1, -2, 2, 3, 0, 0, 0, 0, 0, 17,
-	18, 19, 0, 0, 8, 4, 5, 6, 0, 0,
-	7, 9, 10, 13, 14, 15, 0, 0, 16, 11,
-	12,
+	1, -2, 2, 3, 0, 0, 0, 0, 0, 0,
+	18, 19, 20, 0, 0, 0, 9, 4, 5, 6,
+	7, 0, 0, 8, 10, 11, 14, 15, 16, 0,
+	0, 17, 12, 13,
 }
 
 var pfyyTok1 = [...]int8{
@@ -108,7 +113,7 @@ var pfyyTok1 = [...]int8{
 
 var pfyyTok2 = [...]int8{
 	2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
-	12, 13,
+	12, 13, 14,
 }
 
 var pfyyTok3 = [...]int8{
@@ -467,14 +472,26 @@ pfyydefault:
 //line parser.y:39
 		{
 			lex := pfyylex.(*pfLexer)
+			if fh, ok := lex.handler.(ForgeHandler); ok {
+				lex.err = fh.HandleForge(pfyyDollar[2].str)
+				if lex.err != nil {
+					return 1
+				}
+			}
+		}
+	case 6:
+		pfyyDollar = pfyyS[pfyypt-3 : pfyypt+1]
+//line parser.y:49
+		{
+			lex := pfyylex.(*pfLexer)
 			lex.err = lex.handler.HandleForgeBaseURL(pfyyDollar[2].str)
 			if lex.err != nil {
 				return 1
 			}
 		}
-	case 6:
+	case 7:
 		pfyyDollar = pfyyS[pfyypt-3 : pfyypt+1]
-//line parser.y:47
+//line parser.y:57
 		{
 			lex := pfyylex.(*pfLexer)
 			lex.err = lex.handler.HandleForgeCacheTTL(pfyyDollar[2].str, lex.currentLine)
@@ -482,9 +499,9 @@ pfyydefault:
 				return 1
 			}
 		}
-	case 7:
+	case 8:
 		pfyyDollar = pfyyS[pfyypt-4 : pfyypt+1]
-//line parser.y:55
+//line parser.y:65
 		{
 			lex := pfyylex.(*pfLexer)
 			lex.err = lex.handler.HandleModule(pfyyDollar[2].str, pfyyDollar[3].attrs, lex.currentLine)
@@ -492,57 +509,57 @@ pfyydefault:
 				return 1
 			}
 		}
-	case 8:
+	case 9:
 		pfyyDollar = pfyyS[pfyypt-0 : pfyypt+1]
-//line parser.y:66
+//line parser.y:76
 		{
 			pfyyVAL.attrs = nil
 		}
-	case 9:
+	case 10:
 		pfyyDollar = pfyyS[pfyypt-2 : pfyypt+1]
-//line parser.y:70
+//line parser.y:80
 		{
 			pfyyVAL.attrs = pfyyDollar[2].attrs
 		}
-	case 10:
+	case 11:
 		pfyyDollar = pfyyS[pfyypt-1 : pfyypt+1]
-//line parser.y:77
+//line parser.y:87
 		{
 			pfyyVAL.attrs = []Attribute{pfyyDollar[1].attr}
 		}
-	case 11:
+	case 12:
 		pfyyDollar = pfyyS[pfyypt-3 : pfyypt+1]
-//line parser.y:81
+//line parser.y:91
 		{
 			pfyyVAL.attrs = append(pfyyDollar[1].attrs, pfyyDollar[3].attr)
 		}
-	case 12:
+	case 13:
 		pfyyDollar = pfyyS[pfyypt-3 : pfyypt+1]
-//line parser.y:88
+//line parser.y:98
 		{
 			pfyyVAL.attr = Attribute{Name: pfyyDollar[1].str, Value: pfyyDollar[3].str, HasArrow: true}
 		}
-	case 13:
+	case 14:
 		pfyyDollar = pfyyS[pfyypt-1 : pfyypt+1]
-//line parser.y:92
+//line parser.y:102
 		{
 			pfyyVAL.attr = Attribute{Name: pfyyDollar[1].str, Value: "", HasArrow: false}
 		}
-	case 14:
-		pfyyDollar = pfyyS[pfyypt-1 : pfyypt+1]
-//line parser.y:96
-		{
-			pfyyVAL.attr = Attribute{Value: pfyyDollar[1].str, IsBareValue: true}
-		}
 	case 15:
 		pfyyDollar = pfyyS[pfyypt-1 : pfyypt+1]
-//line parser.y:100
+//line parser.y:106
 		{
 			pfyyVAL.attr = Attribute{Value: pfyyDollar[1].str, IsBareValue: true}
 		}
 	case 16:
+		pfyyDollar = pfyyS[pfyypt-1 : pfyypt+1]
+//line parser.y:110
+		{
+			pfyyVAL.attr = Attribute{Value: pfyyDollar[1].str, IsBareValue: true}
+		}
+	case 17:
 		pfyyDollar = pfyyS[pfyypt-2 : pfyypt+1]
-//line parser.y:104
+//line parser.y:114
 		{
 			lex := pfyylex.(*pfLexer)
 			if len(pfyyDollar[1].str) < 2 || pfyyDollar[1].str[len(pfyyDollar[1].str)-1] != ':' {
@@ -551,21 +568,21 @@ pfyydefault:
 			}
 			pfyyVAL.attr = Attribute{Name: pfyyDollar[1].str[:len(pfyyDollar[1].str)-1], Value: pfyyDollar[2].str, IsKeyword: true}
 		}
-	case 17:
-		pfyyDollar = pfyyS[pfyypt-1 : pfyypt+1]
-//line parser.y:116
-		{
-			pfyyVAL.str = pfyyDollar[1].str
-		}
 	case 18:
 		pfyyDollar = pfyyS[pfyypt-1 : pfyypt+1]
-//line parser.y:120
+//line parser.y:126
 		{
 			pfyyVAL.str = pfyyDollar[1].str
 		}
 	case 19:
 		pfyyDollar = pfyyS[pfyypt-1 : pfyypt+1]
-//line parser.y:124
+//line parser.y:130
+		{
+			pfyyVAL.str = pfyyDollar[1].str
+		}
+	case 20:
+		pfyyDollar = pfyyS[pfyypt-1 : pfyypt+1]
+//line parser.y:134
 		{
 			pfyyVAL.str = ":" + pfyyDollar[1].str
 		}

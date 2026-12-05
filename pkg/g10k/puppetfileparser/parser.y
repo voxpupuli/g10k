@@ -8,7 +8,7 @@ package puppetfileparser
 	attrs []Attribute
 }
 
-%token MOD MODULEDIR FORGEBASEURL FORGECACHETTL
+%token MOD MODULEDIR FORGE FORGEBASEURL FORGECACHETTL
 %token COMMA ARROW NEWLINE
 %token <str> STRING WORD SYMBOL
 
@@ -33,6 +33,16 @@ line:
 		lex.err = lex.handler.HandleModuleDir($2)
 		if lex.err != nil {
 			return 1
+		}
+	}
+| FORGE value NEWLINE
+	{
+		lex := pfyylex.(*pfLexer)
+		if fh, ok := lex.handler.(ForgeHandler); ok {
+			lex.err = fh.HandleForge($2)
+			if lex.err != nil {
+				return 1
+			}
 		}
 	}
 | FORGEBASEURL value NEWLINE

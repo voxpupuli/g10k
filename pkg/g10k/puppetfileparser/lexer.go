@@ -103,6 +103,8 @@ func (l *pfLexer) Lex(lval *pfyySymType) int {
 			return MOD
 		case "moduledir":
 			return MODULEDIR
+		case "forge":
+			return FORGE
 		case "forge.baseUrl", "forge.baseURL":
 			return FORGEBASEURL
 		case "forge.cacheTtl", "forge.cacheTTL":
