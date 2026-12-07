@@ -56,13 +56,6 @@ func (rt *Runtime) resolvePuppetEnvironment(tags bool, outputNameTag string) err
 			controlRepoGit.privateKey = sa.PrivateKey
 			if success := rt.doMirrorOrUpdate(controlRepoGit, workDir, 0); success {
 
-				// After the control repo is updated, resolve -commit to a full SHA and
-				// confirm it matches what was requested before deploying any environment.
-				resolvedCommit := ""
-				if len(rt.Commit) > 0 {
-					resolvedCommit = rt.resolveAndValidateCommit(workDir, rt.Commit)
-				}
-
 				// get all branches
 				er := rt.executeCommand("git --git-dir "+workDir+" branch", "", rt.Config.Timeout, false, false)
 				outputBranches := er.output
@@ -119,9 +112,16 @@ func (rt *Runtime) resolvePuppetEnvironment(tags bool, outputNameTag string) err
 						}
 					}
 
+					// After branch/environment filters, resolve -commit to a full SHA and
+					// confirm it matches what was requested before deploying this environment.
+					resolvedCommit := ""
+					if len(rt.Commit) > 0 {
+						resolvedCommit = rt.resolveAndValidateCommit(workDir, rt.Commit)
+					}
+
 					wg.Add()
 
-					go func(branch string, sa Source, prefix string) {
+					go func(branch string, sa Source, prefix string, resolvedCommit string) {
 						defer wg.Done()
 						if len(branch) != 0 {
 							rt.Debugf("Resolving environment " + prefix + branch + " of source " + source)
@@ -211,7 +211,7 @@ func (rt *Runtime) resolvePuppetEnvironment(tags bool, outputNameTag string) err
 
 							}
 						}
-					}(branch, sa, prefix)
+					}(branch, sa, prefix, resolvedCommit)
 				}
 
 				if sa.ErrorMissingBranch && !foundBranch {

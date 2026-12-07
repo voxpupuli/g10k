@@ -280,6 +280,10 @@ func Run(opts Options) (int, error) {
 
 	rt := NewRuntime(opts)
 
+	if opts.Commit != "" && opts.PFMode {
+		return 1, fmt.Errorf("error: -commit is not allowed with -puppetfile")
+	}
+
 	if opts.ConfigFile != "" {
 		if opts.UseMove {
 			return 1, fmt.Errorf("error: -usemove is only allowed in puppetfile mode")

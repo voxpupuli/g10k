@@ -43,6 +43,22 @@ func TestRunCommitAllowedWithBranch(t *testing.T) {
 	}
 }
 
+func TestRunCommitRejectedWithPuppetfile(t *testing.T) {
+	code, err := Run(Options{
+		PFMode: true,
+		Commit: "abc123def456",
+	})
+	if code != 1 {
+		t.Fatalf("expected exit code 1, got %d", code)
+	}
+	if err == nil {
+		t.Fatal("expected error when -commit is used with -puppetfile")
+	}
+	if !strings.Contains(err.Error(), "-commit is not allowed with -puppetfile") {
+		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
 func TestCommitMatchesExpected(t *testing.T) {
 	full := "da1560886d4f094c3e6c9ef40349f7d38b5d27d7"
 	cases := []struct {
