@@ -116,7 +116,13 @@ func (rt *Runtime) resolvePuppetEnvironment(tags bool, outputNameTag string) err
 					// confirm it matches what was requested before deploying this environment.
 					resolvedCommit := ""
 					if len(rt.Commit) > 0 {
-						resolvedCommit = rt.resolveAndValidateCommit(workDir, rt.Commit)
+						var err error
+						resolvedCommit, err = rt.resolveAndValidateCommit(workDir, rt.Commit)
+						if err != nil {
+							// Fatalf already exited unless -validate; skip deploy and let
+							// resolvePuppetEnvironment surface ValidationMessages.
+							continue
+						}
 					}
 
 					wg.Add()
@@ -229,6 +235,10 @@ func (rt *Runtime) resolvePuppetEnvironment(tags bool, outputNameTag string) err
 	}
 
 	wg.Wait()
+	// In -validate mode Fatalf only records messages; turn those into a failed run.
+	if rt.Validate && len(rt.ValidationMessages) > 0 {
+		return rt.Validatef()
+	}
 	if len(rt.Environment) > 0 {
 		if !foundMatch {
 			rt.Warnf("WARNING: Environment '" + rt.Environment + "' cannot be found in any source and will not be deployed.")

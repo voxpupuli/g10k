@@ -1,6 +1,7 @@
 package g10k
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -325,8 +326,10 @@ func commitMatchesExpected(resolved, expected string) bool {
 
 // resolveAndValidateCommit looks up expectedCommit in gitDir after a mirror/update
 // and ensures the resolved object is the commit that was requested.
-// It returns the full 40-character SHA on success and Fatals otherwise.
-func (rt *Runtime) resolveAndValidateCommit(gitDir, expectedCommit string) string {
+// It returns the full 40-character SHA on success.
+// On failure it records/Fatals the error and also returns an error so callers can
+// abort the deploy; this matters in -validate mode where Fatalf does not exit.
+func (rt *Runtime) resolveAndValidateCommit(gitDir, expectedCommit string) (string, error) {
 	revParseCmd := "git --git-dir " + gitDir + " rev-parse --verify '" + expectedCommit
 	if !rt.Config.GitObjectSyntaxNotSupported {
 		revParseCmd += "^{commit}'"
@@ -336,16 +339,20 @@ func (rt *Runtime) resolveAndValidateCommit(gitDir, expectedCommit string) strin
 
 	er := rt.executeCommand(revParseCmd, "", rt.Config.Timeout, false, false)
 	if er.returnCode != 0 {
-		rt.Fatalf("specified commit '" + expectedCommit + "' could not be found in " + gitDir + " after updating the repository")
+		msg := "specified commit '" + expectedCommit + "' could not be found in " + gitDir + " after updating the repository"
+		rt.Fatalf(msg)
+		return "", errors.New(msg)
 	}
 
 	resolved := strings.TrimSpace(er.output)
 	if !commitMatchesExpected(resolved, expectedCommit) {
-		rt.Fatalf("specified commit '" + expectedCommit + "' resolved to unexpected object '" + resolved + "'")
+		msg := "specified commit '" + expectedCommit + "' resolved to unexpected object '" + resolved + "'"
+		rt.Fatalf(msg)
+		return "", errors.New(msg)
 	}
 
 	rt.Debugf("Validated -commit " + expectedCommit + " resolves to " + resolved + " in " + gitDir)
-	return resolved
+	return resolved, nil
 }
 
 func (rt *Runtime) detectDefaultBranch(gitDir string) string {

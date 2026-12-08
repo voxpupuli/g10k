@@ -135,14 +135,20 @@ func TestResolveAndValidateCommit(t *testing.T) {
 	rt.Config.Timeout = 30
 
 	t.Run("full sha", func(t *testing.T) {
-		got := rt.resolveAndValidateCommit(repo, sha1)
+		got, err := rt.resolveAndValidateCommit(repo, sha1)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
 		if got != sha1 {
 			t.Fatalf("got %s, want %s", got, sha1)
 		}
 	})
 
 	t.Run("abbreviated sha", func(t *testing.T) {
-		got := rt.resolveAndValidateCommit(repo, sha1[:8])
+		got, err := rt.resolveAndValidateCommit(repo, sha1[:8])
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
 		if got != sha1 {
 			t.Fatalf("got %s, want %s", got, sha1)
 		}
@@ -151,7 +157,7 @@ func TestResolveAndValidateCommit(t *testing.T) {
 	t.Run("missing sha", func(t *testing.T) {
 		funcName := "TestResolveAndValidateCommit/missing_sha"
 		if os.Getenv("TEST_FOR_CRASH_"+funcName) == "1" {
-			rt.resolveAndValidateCommit(repo, "0000000000000000000000000000000000000001")
+			_, _ = rt.resolveAndValidateCommit(repo, "0000000000000000000000000000000000000001")
 			return
 		}
 		cmd := exec.Command(os.Args[0], "-test.run=TestResolveAndValidateCommit/missing_sha$")
@@ -162,6 +168,24 @@ func TestResolveAndValidateCommit(t *testing.T) {
 		}
 		if !strings.Contains(string(out), "could not be found") {
 			t.Fatalf("expected missing-commit message, got: %s", out)
+		}
+	})
+
+	t.Run("missing sha in validate mode", func(t *testing.T) {
+		vrt := NewRuntime(Options{Validate: true})
+		vrt.Config.Timeout = 30
+		got, err := vrt.resolveAndValidateCommit(repo, "0000000000000000000000000000000000000001")
+		if err == nil {
+			t.Fatal("expected error in validate mode for missing commit")
+		}
+		if got != "" {
+			t.Fatalf("expected empty SHA on failure, got %q", got)
+		}
+		if len(vrt.ValidationMessages) == 0 {
+			t.Fatal("expected Fatalf to record a validation message")
+		}
+		if err := vrt.Validatef(); err == nil {
+			t.Fatal("expected Validatef to fail when commit validation recorded messages")
 		}
 	})
 }
