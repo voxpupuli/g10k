@@ -19,6 +19,10 @@ func TestParserForgeDirectiveHandlers(t *testing.T) {
 		{"default", "mod 'author/module'\n", "default", 0, ""},
 		{"custom", "forge.baseUrl 'custom'\nforge.cacheTTL '50m'\nmod 'author/module'\n", "custom", 50 * time.Minute, ""},
 		{"override after module", "mod 'author/module'\nforge.baseURL 'later'\n", "later", 0, ""},
+		{"forge declaration", "forge 'declared'\nmod 'author/module'\n", "declared", 0, ""},
+		{"forge declaration after module", "mod 'author/module'\nforge 'declared'\n", "declared", 0, ""},
+		{"forge.baseUrl beats a later forge", "forge.baseUrl 'custom'\nforge 'declared'\nmod 'author/module'\n", "custom", 0, ""},
+		{"forge.baseUrl beats an earlier forge", "forge 'declared'\nmod 'author/module'\nforge.baseUrl 'custom'\n", "custom", 0, ""},
 		{"invalid TTL", "forge.cacheTtl 'bad'\n", "", 0, "golang Duration"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
