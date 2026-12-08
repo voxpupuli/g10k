@@ -61,17 +61,26 @@ func (rt *Runtime) extractTarball(archive, target string, stripComponents int) (
 		if rt.matchSkiplistContent(name) {
 			continue
 		}
-		if err := root.MkdirAll(filepath.FromSlash(path.Dir(name)), 0o755); err != nil {
+		parent := path.Dir(name)
+		if err := root.MkdirAll(filepath.FromSlash(parent), rt.maskExtractMode(0o755)); err != nil {
 			return fmt.Errorf("create parent for %q: %w", name, err)
+		}
+		if parent != "." {
+			if err := rt.applyExtractMode(root, parent, 0o755); err != nil {
+				return fmt.Errorf("chmod parent for %q: %w", name, err)
+			}
 		}
 		localName := filepath.FromSlash(name)
 		switch h.Typeflag {
 		case tar.TypeDir:
-			if err := root.MkdirAll(localName, 0o755); err != nil {
+			if err := root.MkdirAll(localName, rt.maskExtractMode(0o755)); err != nil {
 				return fmt.Errorf("create directory %q: %w", name, err)
 			}
+			if err := rt.applyExtractMode(root, name, 0o755); err != nil {
+				return fmt.Errorf("chmod directory %q: %w", name, err)
+			}
 		case tar.TypeReg:
-			file, err := root.OpenFile(localName, os.O_WRONLY|os.O_CREATE|os.O_EXCL, os.FileMode(h.Mode)&0o777)
+			file, err := root.OpenFile(localName, os.O_WRONLY|os.O_CREATE|os.O_EXCL, rt.maskExtractMode(os.FileMode(h.Mode)))
 			if err != nil {
 				return fmt.Errorf("create file %q: %w", name, err)
 			}
@@ -82,6 +91,9 @@ func (rt *Runtime) extractTarball(archive, target string, stripComponents int) (
 			}
 			if closeErr != nil {
 				return fmt.Errorf("close file %q: %w", name, closeErr)
+			}
+			if err := rt.applyExtractMode(root, name, os.FileMode(h.Mode)); err != nil {
+				return fmt.Errorf("chmod file %q: %w", name, err)
 			}
 		case tar.TypeSymlink:
 			if h.Linkname == "" || strings.Contains(h.Linkname, "\\") || path.IsAbs(h.Linkname) ||
@@ -116,6 +128,16 @@ func (rt *Runtime) extractTarball(archive, target string, stripComponents int) (
 		return fmt.Errorf("finish gzip stream: %w", err)
 	}
 	return nil
+}
+
+// applyExtractMode re-applies the extracted mode after creation so the result does
+// not depend on the process umask. It is skipped when extract_umask is 0 to keep
+// the previous behaviour.
+func (rt *Runtime) applyExtractMode(root *os.Root, name string, mode os.FileMode) error {
+	if rt.Config.ExtractUmask == 0 {
+		return nil
+	}
+	return root.Chmod(filepath.FromSlash(name), rt.maskExtractMode(mode))
 }
 
 func validateGitHubTarballRoot(archive string) (resultErr error) {
