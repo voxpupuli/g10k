@@ -159,7 +159,7 @@ Usage of ./g10k:
   -cachedir string
         allows overriding of the g10k config file cachedir setting, the folder in which g10k will download git repositories and Forge modules
   -check4update
-        only check if the is newer version of the Puppet module avaialable. Does implicitly set dryrun to true
+        only check if the is newer version of the Puppet module avaialable. Also reports Forge modules deprecated by their author and deployed Forge releases that have been retracted (deleted) on the Forge. Deprecated and retracted modules count as out of date. Does implicitly set dryrun to true
   -checksum
         get the md5 check sum for each Puppetlabs Forge module and verify the integrity of the downloaded archive. Increases g10k run time!
   -clonegit
