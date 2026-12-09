@@ -274,6 +274,9 @@ func (rt *Runtime) parseForgeAPIResult(json string, fm ForgeModule) ForgeResult 
 		}
 		// check the verbosity level
 		// otherwise these warnings mess up the progress bars
+		rt.Mutex.Lock()
+		rt.deprecatedForgeModules[fm.author+"-"+fm.name] = deprecatedTimestamp.String() + supersededText
+		rt.Mutex.Unlock()
 		if rt.Info || rt.Debug {
 			rt.Warnf("WARN: Forge module " + fm.author + "-" + fm.name + " has been deprecated by its author since " + deprecatedTimestamp.String() + supersededText)
 		} else {
@@ -554,13 +557,91 @@ func (rt *Runtime) resolveForgeModules(modules map[string]ForgeModule) {
 	wg.Wait()
 }
 
-func (rt *Runtime) check4ForgeUpdate(moduleName string, currentVersion string, latestVersion string) {
-	rt.Verbosef("found currently deployed Forge module " + moduleName + " in version: " + currentVersion)
-	rt.Verbosef("found latest Forge module of " + moduleName + " in version: " + latestVersion)
-	if currentVersion != latestVersion {
-		color.Yellow("ATTENTION: Forge module: " + moduleName + " latest: " + latestVersion + " currently deployed: " + currentVersion)
+// check4ForgeUpdate reports a deployed Forge module as out of date when it is not the latest version,
+// when its author has deprecated it, or when the deployed release has been retracted (deleted) on the Forge
+func (rt *Runtime) check4ForgeUpdate(fm ForgeModule, currentVersion string, latestVersion string) {
+	rt.Verbosef("found currently deployed Forge module " + fm.name + " in version: " + currentVersion)
+	rt.Verbosef("found latest Forge module of " + fm.name + " in version: " + latestVersion)
+	outdated := currentVersion != latestVersion
+	if outdated {
+		color.Yellow("ATTENTION: Forge module: " + fm.name + " latest: " + latestVersion + " currently deployed: " + currentVersion)
+	}
+	deprecatedSince, deprecated := rt.deprecatedForgeModuleSince(fm)
+	if deprecated {
+		color.Yellow("ATTENTION: Forge module: " + fm.name + " has been deprecated by its author since " + deprecatedSince)
+	}
+	retracted := rt.isRetractedForgeRelease(fm, currentVersion)
+	if retracted {
+		color.Yellow("ATTENTION: Forge module: " + fm.name + " currently deployed: " + currentVersion + " has been retracted")
+	}
+	if outdated || deprecated || retracted {
 		rt.NeedSyncForgeCount++
 	}
+}
+
+func (rt *Runtime) deprecatedForgeModuleSince(fm ForgeModule) (string, bool) {
+	rt.Mutex.Lock()
+	defer rt.Mutex.Unlock()
+	since, ok := rt.deprecatedForgeModules[fm.author+"-"+fm.name]
+	return since, ok
+}
+
+// isRetractedForgeRelease returns true if the Forge marks the given release as deleted (retracted)
+// results are memoized per release, because the same module version is often deployed to many environments
+func (rt *Runtime) isRetractedForgeRelease(fm ForgeModule, version string) bool {
+	if version == "" {
+		return false
+	}
+	key := fm.author + "-" + fm.name + "-" + version
+	rt.Mutex.Lock()
+	retracted, ok := rt.retractedForgeReleases[key]
+	rt.Mutex.Unlock()
+	if ok {
+		return retracted
+	}
+	retracted = rt.queryForgeReleaseRetracted(fm, version)
+	rt.Mutex.Lock()
+	rt.retractedForgeReleases[key] = retracted
+	rt.Mutex.Unlock()
+	return retracted
+}
+
+// queryForgeReleaseRetracted asks the Forge API whether the given release has deleted_at set
+func (rt *Runtime) queryForgeReleaseRetracted(fm ForgeModule, version string) bool {
+	baseURL := rt.Config.ForgeBaseURL
+	if len(fm.baseURL) > 0 {
+		baseURL = fm.baseURL
+	}
+	url := baseURL + "/v3/releases/" + fm.author + "-" + fm.name + "-" + version
+	req, err := http.NewRequest("GET", url, nil)
+	if err != nil {
+		rt.Warnf("queryForgeReleaseRetracted(): Error creating GET request for " + url + " Error: " + err.Error())
+		return false
+	}
+	req.Header.Set("User-Agent", "https://github.com/xorpaul/g10k/")
+	req.Header.Set("Connection", "keep-alive")
+	proxyURL, err := http.ProxyFromEnvironment(req)
+	if err != nil {
+		rt.Fatalf("queryForgeReleaseRetracted(): Error while getting http proxy with golang http.ProxyFromEnvironment()" + err.Error())
+	}
+	client := &http.Client{Timeout: time.Duration(rt.Config.Timeout) * time.Second, Transport: &http.Transport{Proxy: http.ProxyURL(proxyURL)}}
+	resp, err := client.Do(req)
+	if err != nil {
+		rt.Warnf("queryForgeReleaseRetracted(): Error while querying Forge release " + url + " Error: " + err.Error())
+		return false
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		rt.Debugf("queryForgeReleaseRetracted(): got " + resp.Status + " for " + url + ", not treating it as retracted")
+		return false
+	}
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		rt.Warnf("queryForgeReleaseRetracted(): Error while reading response body from " + url + " Error: " + err.Error())
+		return false
+	}
+	deletedAt := gjson.GetBytes(body, "deleted_at")
+	return deletedAt.Exists() && deletedAt.Value() != nil
 }
 
 func (rt *Runtime) doForgeModuleIntegrityCheck(m ForgeModule) bool {
@@ -699,8 +780,9 @@ func (rt *Runtime) syncForgeToModuleDir(name string, m ForgeModule, moduleDir st
 			if rt.Check4Update {
 				me := rt.readModuleMetadata(metadataFile)
 				rt.LatestForgeModules.RLock()
-				rt.check4ForgeUpdate(m.name, me.version, rt.LatestForgeModules.m[moduleName])
+				latest := rt.LatestForgeModules.m[moduleName]
 				rt.LatestForgeModules.RUnlock()
+				rt.check4ForgeUpdate(m, me.version, latest)
 			}
 			return
 		}
@@ -723,8 +805,9 @@ func (rt *Runtime) syncForgeToModuleDir(name string, m ForgeModule, moduleDir st
 			}
 			if rt.Check4Update {
 				rt.LatestForgeModules.RLock()
-				rt.check4ForgeUpdate(m.name, me.version, rt.LatestForgeModules.m[moduleName])
+				latest := rt.LatestForgeModules.m[moduleName]
 				rt.LatestForgeModules.RUnlock()
+				rt.check4ForgeUpdate(m, me.version, latest)
 			}
 			if me.version == m.version {
 				rt.Debugf("Nothing to do, existing Forge module: " + targetDir + " has the same version " + me.version + " as the to be synced version: " + m.version)

@@ -91,6 +91,8 @@ type Runtime struct {
 	UniqueForgeModules           map[string]ForgeModule
 	LatestForgeModules           *LatestForgeModules
 	forgeModuleDeprecationNotice string
+	deprecatedForgeModules       map[string]string
+	retractedForgeReleases       map[string]bool
 	ValidationMessages           []string
 }
 
@@ -98,11 +100,13 @@ type Runtime struct {
 // new pointer to a Runtime struct.
 func NewRuntime(opts Options) *Runtime {
 	return &Runtime{
-		Options:            opts,
-		NeedSyncEnvs:       make(map[string]struct{}),
-		UniqueForgeModules: make(map[string]ForgeModule),
-		LatestForgeModules: &LatestForgeModules{m: make(map[string]string)},
-		StartTime:          time.Now(),
+		Options:                opts,
+		NeedSyncEnvs:           make(map[string]struct{}),
+		UniqueForgeModules:     make(map[string]ForgeModule),
+		LatestForgeModules:     &LatestForgeModules{m: make(map[string]string)},
+		deprecatedForgeModules: make(map[string]string),
+		retractedForgeReleases: make(map[string]bool),
+		StartTime:              time.Now(),
 	}
 }
 
@@ -362,6 +366,14 @@ func Run(opts Options) (int, error) {
 	return 1, fmt.Errorf("you need to specify at least a config file or use the Puppetfile mode")
 }
 
+// printForgeModuleDeprecationNotice prints the buffered Forge deprecation warnings unless quiet mode is set
+func (rt *Runtime) printForgeModuleDeprecationNotice() {
+	if rt.Quiet || len(rt.forgeModuleDeprecationNotice) == 0 {
+		return
+	}
+	rt.Warnf(strings.TrimSuffix(rt.forgeModuleDeprecationNotice, "\n"))
+}
+
 func (rt *Runtime) finish(target string) (int, error) {
 	if rt.UseMove {
 		// we can not reuse the Forge cache at all when -usemove gets used, because we can not delete the -latest link for some reason
@@ -371,10 +383,10 @@ func (rt *Runtime) finish(target string) (int, error) {
 	rt.Debugf("Forge response JSON parsing took " + strconv.FormatFloat(rt.ForgeJSONParseTime, 'f', 4, 64) + " seconds")
 	rt.Debugf("Forge modules metadata.json parsing took " + strconv.FormatFloat(rt.metadataJSONParseTime, 'f', 4, 64) + " seconds")
 
+	if !rt.Check4Update {
+		rt.printForgeModuleDeprecationNotice()
+	}
 	if !rt.Check4Update && !rt.Quiet {
-		if len(rt.forgeModuleDeprecationNotice) > 0 {
-			rt.Warnf(strings.TrimSuffix(rt.forgeModuleDeprecationNotice, "\n"))
-		}
 		fmt.Println("Synced", target, "with", rt.SyncGitCount, "git repositories and", rt.SyncForgeCount, "Forge modules in "+strconv.FormatFloat(time.Since(rt.StartTime).Seconds(), 'f', 1, 64)+"s with git ("+strconv.FormatFloat(rt.SyncGitTime, 'f', 1, 64)+"s sync, I/O", strconv.FormatFloat(rt.IoGitTime, 'f', 1, 64)+"s) and Forge ("+strconv.FormatFloat(rt.SyncForgeTime, 'f', 1, 64)+"s query+download, I/O", strconv.FormatFloat(rt.IoForgeTime, 'f', 1, 64)+"s) using", strconv.Itoa(rt.Config.Maxworker), "resolve and", strconv.Itoa(rt.Config.MaxExtractworker), "extract workers")
 		if rt.SyncTarballCount > 0 {
 			fmt.Println("Processed", rt.SyncTarballCount, "tarball modules")
