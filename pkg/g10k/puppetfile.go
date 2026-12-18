@@ -117,9 +117,22 @@ func (rt *Runtime) resolvePuppetEnvironment(tags bool, outputNameTag string) err
 						}
 					}
 
+					// After branch/environment filters, resolve -commit to a full SHA and
+					// confirm it matches what was requested before deploying this environment.
+					resolvedCommit := ""
+					if len(rt.Commit) > 0 {
+						var err error
+						resolvedCommit, err = rt.resolveAndValidateCommit(workDir, rt.Commit)
+						if err != nil {
+							// Fatalf already exited unless -validate; skip deploy and let
+							// resolvePuppetEnvironment surface ValidationMessages.
+							continue
+						}
+					}
+
 					wg.Add()
 
-					go func(branch string, sa Source, prefix string) {
+					go func(branch string, sa Source, prefix string, resolvedCommit string) {
 						defer wg.Done()
 						if len(branch) != 0 {
 							rt.Debugf("Resolving environment " + prefix + branch + " of source " + source)
@@ -165,7 +178,13 @@ func (rt *Runtime) resolvePuppetEnvironment(tags bool, outputNameTag string) err
 							env := strings.ReplaceAll(strings.Replace(targetDir, sa.Basedir, "", 1), "/", "")
 							if len(rt.Module) == 0 {
 								gitModule := GitModule{}
-								gitModule.tree = branch
+								// Environment directory is still named after the branch, but
+								// -commit pins the control-repo content to that SHA (e.g. from a webhook).
+								if len(resolvedCommit) > 0 {
+									gitModule.tree = resolvedCommit
+								} else {
+									gitModule.tree = branch
+								}
 								rt.syncToModuleDir(gitModule, workDir, targetDir, env)
 							}
 							pf := filepath.Join(targetDir, "Puppetfile")
@@ -203,7 +222,7 @@ func (rt *Runtime) resolvePuppetEnvironment(tags bool, outputNameTag string) err
 
 							}
 						}
-					}(branch, sa, prefix)
+					}(branch, sa, prefix, resolvedCommit)
 				}
 
 				if sa.ErrorMissingBranch && !foundBranch {
@@ -221,6 +240,10 @@ func (rt *Runtime) resolvePuppetEnvironment(tags bool, outputNameTag string) err
 	}
 
 	wg.Wait()
+	// In -validate mode Fatalf only records messages; turn those into a failed run.
+	if rt.Validate && len(rt.ValidationMessages) > 0 {
+		return rt.Validatef()
+	}
 	if len(rt.Environment) > 0 {
 		if !foundMatch {
 			rt.Warnf("WARNING: Environment '" + rt.Environment + "' cannot be found in any source and will not be deployed.")

@@ -1,6 +1,7 @@
 package g10k
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -327,6 +328,48 @@ func (rt *Runtime) syncToModuleDir(gitModule GitModule, srcDir string, targetDir
 		}
 	}
 	return true
+}
+
+// commitMatchesExpected reports whether resolved (full SHA from git) matches
+// the user-supplied expected value (full or abbreviated SHA).
+func commitMatchesExpected(resolved, expected string) bool {
+	expected = strings.ToLower(strings.TrimSpace(expected))
+	resolved = strings.ToLower(strings.TrimSpace(resolved))
+	if expected == "" || resolved == "" {
+		return false
+	}
+	return resolved == expected || strings.HasPrefix(resolved, expected)
+}
+
+// resolveAndValidateCommit looks up expectedCommit in gitDir after a mirror/update
+// and ensures the resolved object is the commit that was requested.
+// It returns the full 40-character SHA on success.
+// On failure it records/Fatals the error and also returns an error so callers can
+// abort the deploy; this matters in -validate mode where Fatalf does not exit.
+func (rt *Runtime) resolveAndValidateCommit(gitDir, expectedCommit string) (string, error) {
+	revParseCmd := "git --git-dir " + gitDir + " rev-parse --verify '" + expectedCommit
+	if !rt.Config.GitObjectSyntaxNotSupported {
+		revParseCmd += "^{commit}'"
+	} else {
+		revParseCmd += "'"
+	}
+
+	er := rt.executeCommand(revParseCmd, "", rt.Config.Timeout, false, false)
+	if er.returnCode != 0 {
+		msg := "specified commit '" + expectedCommit + "' could not be found in " + gitDir + " after updating the repository"
+		rt.Fatalf(msg)
+		return "", errors.New(msg)
+	}
+
+	resolved := strings.TrimSpace(er.output)
+	if !commitMatchesExpected(resolved, expectedCommit) {
+		msg := "specified commit '" + expectedCommit + "' resolved to unexpected object '" + resolved + "'"
+		rt.Fatalf(msg)
+		return "", errors.New(msg)
+	}
+
+	rt.Debugf("Validated -commit " + expectedCommit + " resolves to " + resolved + " in " + gitDir)
+	return resolved, nil
 }
 
 func (rt *Runtime) detectDefaultBranch(gitDir string) string {

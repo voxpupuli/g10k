@@ -2675,11 +2675,88 @@ func TestPrivateGithubRepository(t *testing.T) {
 	rt.purgeDir("/tmp/private", funcName)
 }
 
+// writeBranchFilterConfig builds an isolated g10k config for branch-filter tests so
+// they do not share /tmp/branchfilter or the global /tmp/g10k forge cache with
+// other tests (which has caused intermittent missing-module failures in CI).
+func writeBranchFilterConfig(t *testing.T, basedir, cachedir, filterYAML string) string {
+	t.Helper()
+	filterScript, err := filepath.Abs("../../tests/branch_filter_command.sh")
+	if err != nil {
+		t.Fatalf("abs filter script: %v", err)
+	}
+	cfgPath := filepath.Join(t.TempDir(), "branchfilter.yaml")
+	content := "---\n:cachedir: '" + cachedir + "'\n\nsources:\n  full:\n" +
+		"    remote: 'https://github.com/xorpaul/g10k-fullworking-env.git'\n" +
+		"    basedir: '" + basedir + "'\n" +
+		"    exit_if_unreachable: true\n" +
+		"    warn_if_branch_is_missing: true\n" +
+		"    prefix: true\n" +
+		filterYAML +
+		"    ignore_branch_prefixes:\n      - 'qa'\n"
+	// Prefer an absolute filter_command path when that mode is used.
+	content = strings.ReplaceAll(content, "../../tests/branch_filter_command.sh", filterScript)
+	if err := os.WriteFile(cfgPath, []byte(content), 0o644); err != nil {
+		t.Fatalf("write config: %v", err)
+	}
+	return cfgPath
+}
+
+func runBranchFilterCrashTest(t *testing.T, funcName, cfgPath, basedir string) {
+	t.Helper()
+	cmd := exec.Command(os.Args[0], "-test.run="+funcName+"$")
+	cmd.Env = append(os.Environ(),
+		"TEST_FOR_CRASH_"+funcName+"=1",
+		"TEST_BRANCHFILTER_CONFIG="+cfgPath,
+	)
+	out, err := cmd.CombinedOutput()
+
+	exitCode := 0
+	if msg, ok := err.(*exec.ExitError); ok {
+		exitCode = msg.Sys().(syscall.WaitStatus).ExitStatus()
+	}
+	if exitCode != 0 {
+		t.Fatalf("terminated with %v, expected 0\noutput:\n%s", exitCode, out)
+	}
+
+	expectedFiles := []string{
+		filepath.Join(basedir, "full_single/.g10k-deploy.json"),
+		filepath.Join(basedir, "full_single/Puppetfile"),
+		filepath.Join(basedir, "full_single/modules/ntp/manifests/init.pp"),
+		filepath.Join(basedir, "full_master/.g10k-deploy.json"),
+		filepath.Join(basedir, "full_master/Puppetfile"),
+		filepath.Join(basedir, "full_master/modules/stdlib/manifests/init.pp"),
+		filepath.Join(basedir, "full_master/modules/puppet/manifests/init.pp"),
+	}
+	for _, expectedFile := range expectedFiles {
+		if !fileExists(expectedFile) {
+			entries, _ := os.ReadDir(filepath.Join(basedir, "full_master/modules"))
+			names := make([]string, 0, len(entries))
+			for _, e := range entries {
+				names = append(names, e.Name())
+			}
+			t.Fatalf("Puppet environment/module file missing: %s\nfull_master/modules: %v\nsubprocess output:\n%s",
+				expectedFile, names, out)
+		}
+	}
+
+	expectedMissingFiles := []string{
+		filepath.Join(basedir, "full_qa/.g10k-deploy.json"),
+		filepath.Join(basedir, "full_qa/modules/apache/manifests/init.pp"),
+		filepath.Join(basedir, "full_symlinks/Puppetfile"),
+	}
+	for _, expectedMissingFile := range expectedMissingFiles {
+		if fileExists(expectedMissingFile) {
+			t.Fatalf("Found Puppet environment files, which should've been filtered out: %s\nsubprocess output:\n%s",
+				expectedMissingFile, out)
+		}
+	}
+}
+
 func TestBranchFilterCommand(t *testing.T) {
-	rt := NewRuntime(Options{Quiet: true})
 	funcName := strings.Split(funcName(), ".")[len(strings.Split(funcName(), "."))-1]
-	rt.Config = mustReadConfigfile(t, rt, "../../tests/TestConfigFullworkingBranchFilter.yaml")
-	if os.Getenv("TEST_FOR_CRASH_"+funcName) == "1" {
+	if cfgPath := os.Getenv("TEST_BRANCHFILTER_CONFIG"); os.Getenv("TEST_FOR_CRASH_"+funcName) == "1" {
+		rt := NewRuntime(Options{Quiet: true, ConfigFile: cfgPath})
+		rt.Config = mustReadConfigfile(t, rt, cfgPath)
 		rt.Debug = true
 		rt.Environment = ""
 		rt.Branch = ""
@@ -2687,57 +2764,18 @@ func TestBranchFilterCommand(t *testing.T) {
 		return
 	}
 
-	rt.purgeDir("/tmp/branchfilter", funcName)
-
-	cmd := exec.Command(os.Args[0], "-test.run="+funcName+"$")
-	cmd.Env = append(os.Environ(), "TEST_FOR_CRASH_"+funcName+"=1")
-	_, err := cmd.CombinedOutput()
-
-	exitCode := 0
-	if msg, ok := err.(*exec.ExitError); ok { // there is error code
-		exitCode = msg.Sys().(syscall.WaitStatus).ExitStatus()
-	}
-
-	expectedExitCode := 0
-	if expectedExitCode != exitCode {
-		t.Errorf("terminated with %v, but we expected exit status %v", exitCode, expectedExitCode)
-	}
-	//fmt.Println(string(out))
-	expectedFiles := []string{
-		"/tmp/branchfilter/full_single/.g10k-deploy.json",
-		"/tmp/branchfilter/full_single/Puppetfile",
-		"/tmp/branchfilter/full_single/modules/ntp/manifests/init.pp",
-		"/tmp/branchfilter/full_master/.g10k-deploy.json",
-		"/tmp/branchfilter/full_master/Puppetfile",
-		"/tmp/branchfilter/full_master/modules/stdlib/manifests/init.pp",
-		"/tmp/branchfilter/full_master/modules/puppet/manifests/init.pp",
-	}
-
-	for _, expectedFile := range expectedFiles {
-		if !fileExists(expectedFile) {
-			t.Error("Puppet environment/module file missing: " + expectedFile)
-		}
-	}
-
-	expectedMissingFiles := []string{
-		"/tmp/branchfilter/full_qa/.g10k-deploy.json",
-		"/tmp/branchfilter/full_qa/modules/apache/manifests/init.pp",
-		"/tmp/branchfilter/full_symlinks/Puppetfile",
-	}
-	for _, expectedMissingFile := range expectedMissingFiles {
-		if fileExists(expectedMissingFile) {
-			t.Error("Found Puppet environment files, which should've been filtered out by filter_command" + expectedMissingFile)
-		}
-	}
-
-	rt.purgeDir("/tmp/branchfilter", funcName)
+	basedir := t.TempDir()
+	cachedir := t.TempDir()
+	cfgPath := writeBranchFilterConfig(t, basedir, cachedir,
+		"    filter_command: '../../tests/branch_filter_command.sh $R10K_BRANCH ^(single|master)$'\n")
+	runBranchFilterCrashTest(t, funcName, cfgPath, basedir)
 }
 
 func TestBranchFilterRegex(t *testing.T) {
-	rt := NewRuntime(Options{Quiet: true})
 	funcName := strings.Split(funcName(), ".")[len(strings.Split(funcName(), "."))-1]
-	rt.Config = mustReadConfigfile(t, rt, "../../tests/TestConfigFullworkingBranchFilterRegex.yaml")
-	if os.Getenv("TEST_FOR_CRASH_"+funcName) == "1" {
+	if cfgPath := os.Getenv("TEST_BRANCHFILTER_CONFIG"); os.Getenv("TEST_FOR_CRASH_"+funcName) == "1" {
+		rt := NewRuntime(Options{Quiet: true, ConfigFile: cfgPath})
+		rt.Config = mustReadConfigfile(t, rt, cfgPath)
 		rt.Debug = true
 		rt.Environment = ""
 		rt.Branch = ""
@@ -2745,49 +2783,11 @@ func TestBranchFilterRegex(t *testing.T) {
 		return
 	}
 
-	rt.purgeDir("/tmp/branchfilter", funcName)
-
-	cmd := exec.Command(os.Args[0], "-test.run="+funcName+"$")
-	cmd.Env = append(os.Environ(), "TEST_FOR_CRASH_"+funcName+"=1")
-	_, err := cmd.CombinedOutput()
-
-	exitCode := 0
-	if msg, ok := err.(*exec.ExitError); ok { // there is error code
-		exitCode = msg.Sys().(syscall.WaitStatus).ExitStatus()
-	}
-
-	expectedExitCode := 0
-	if expectedExitCode != exitCode {
-		t.Errorf("terminated with %v, but we expected exit status %v", exitCode, expectedExitCode)
-	}
-	expectedFiles := []string{
-		"/tmp/branchfilter/full_single/.g10k-deploy.json",
-		"/tmp/branchfilter/full_single/Puppetfile",
-		"/tmp/branchfilter/full_single/modules/ntp/manifests/init.pp",
-		"/tmp/branchfilter/full_master/.g10k-deploy.json",
-		"/tmp/branchfilter/full_master/Puppetfile",
-		"/tmp/branchfilter/full_master/modules/stdlib/manifests/init.pp",
-		"/tmp/branchfilter/full_master/modules/puppet/manifests/init.pp",
-	}
-
-	for _, expectedFile := range expectedFiles {
-		if !fileExists(expectedFile) {
-			t.Error("Puppet environment/module file missing: " + expectedFile)
-		}
-	}
-
-	expectedMissingFiles := []string{
-		"/tmp/branchfilter/full_qa/.g10k-deploy.json",
-		"/tmp/branchfilter/full_qa/modules/apache/manifests/init.pp",
-		"/tmp/branchfilter/full_symlinks/Puppetfile",
-	}
-	for _, expectedMissingFile := range expectedMissingFiles {
-		if fileExists(expectedMissingFile) {
-			t.Error("Found Puppet environment files, which should've been filtered out by filter_command" + expectedMissingFile)
-		}
-	}
-
-	rt.purgeDir("/tmp/branchfilter", funcName)
+	basedir := t.TempDir()
+	cachedir := t.TempDir()
+	cfgPath := writeBranchFilterConfig(t, basedir, cachedir,
+		"    filter_regex: '^(single|master)$'\n")
+	runBranchFilterCrashTest(t, funcName, cfgPath, basedir)
 }
 
 func TestResolvePuppetfileUseSSHAgent(t *testing.T) {
