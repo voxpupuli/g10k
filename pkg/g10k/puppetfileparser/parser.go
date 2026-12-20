@@ -27,6 +27,14 @@ type Handler interface {
 	HandleModule(name string, attributes []Attribute, line string) error
 }
 
+// ForgeHandler is implemented by a Handler that also wants r10k's plain
+// `forge "https://forgeapi.puppet.com"` declaration. It is separate from
+// Handler so that existing implementations keep compiling: for a handler
+// without it, the declaration is accepted and ignored.
+type ForgeHandler interface {
+	HandleForge(value string) error
+}
+
 // SyntaxError reports a declaration that the parser could not interpret.
 type SyntaxError struct {
 	Line string

@@ -30,6 +30,11 @@ func (h *recordingHandler) HandleForgeBaseURL(value string) error {
 	return h.err
 }
 
+func (h *recordingHandler) HandleForge(value string) error {
+	h.events = append(h.events, event{kind: "forge", value: value})
+	return h.err
+}
+
 func (h *recordingHandler) HandleForgeCacheTTL(value, line string) error {
 	h.events = append(h.events, event{kind: "forge.cacheTtl", value: value, line: line})
 	return h.err

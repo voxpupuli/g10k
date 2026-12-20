@@ -19,6 +19,12 @@ type pfParserState struct {
 	currentModuleDir string
 	moduleDirs       []string
 	puppetFile       Puppetfile
+	// forgeBaseURLSet records an explicit forge.baseUrl. forgeBaseURL
+	// alone cannot say, because the first module fills it with the
+	// configured default.
+	forgeBaseURLSet bool
+	// forgeDeclared is the URL of a plain `forge` declaration, or "".
+	forgeDeclared string
 }
 
 func (rt *Runtime) newPFParserState(pfPath string, source string, branch string, forceForgeVersions bool) *pfParserState {
@@ -290,6 +296,11 @@ func (s *pfParserState) finalize(sshKey string) Puppetfile {
 		s.moduleDirs = append(s.moduleDirs, s.currentModuleDir)
 	}
 	s.puppetFile.moduleDirs = s.moduleDirs
+	// Precedence: forge.baseUrl, then a plain forge declaration, then the
+	// configured default.
+	if !s.forgeBaseURLSet && s.forgeDeclared != "" {
+		s.puppetFile.forgeBaseURL = s.forgeDeclared
+	}
 	if len(s.puppetFile.forgeBaseURL) == 0 {
 		s.puppetFile.forgeBaseURL = s.rt.Config.ForgeBaseURL
 	}
