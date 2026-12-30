@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -82,6 +83,8 @@ type Runtime struct {
 	NeedSyncTarballCount int
 	NeedSyncDirs         []string
 	NeedSyncEnvs         map[string]struct{}
+	// FailedEnvironments lists the Puppet environments whose Puppetfile could not be read
+	FailedEnvironments []string
 	// latestGitUpgradeSeen deduplicates the -check4update tag-upgrade report so a
 	// module that resolves into several Puppet environments is only reported once.
 	latestGitUpgradeSeen map[string]bool
@@ -328,7 +331,12 @@ func Run(opts Options) (int, error) {
 				return 1, err
 			}
 		}
-		return rt.finish(target)
+		code, err := rt.finish(target)
+		if err == nil && len(rt.FailedEnvironments) > 0 {
+			sort.Strings(rt.FailedEnvironments)
+			return 1, fmt.Errorf("error: failed to deploy Puppet environments: %s", strings.Join(rt.FailedEnvironments, ", "))
+		}
+		return code, err
 	}
 	if opts.PFMode {
 		rt.Debugf("Trying to use as Puppetfile: " + rt.PFLocation)

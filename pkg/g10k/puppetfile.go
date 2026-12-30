@@ -187,7 +187,15 @@ func (rt *Runtime) resolvePuppetEnvironment(tags bool, outputNameTag string) err
 							} else {
 								puppetfile, err := rt.readPuppetfile(pf, sa.PrivateKey, source, branch, sa.ForceForgeVersions)
 								if err != nil {
-									rt.Fatalf(err.Error())
+									if rt.Validate {
+										rt.Fatalf(err.Error())
+										return
+									}
+									// like r10k, skip this environment and keep deploying the others
+									rt.Errorf(err.Error() + "\nSkipping Puppet environment " + env)
+									rt.Mutex.Lock()
+									rt.FailedEnvironments = append(rt.FailedEnvironments, env)
+									rt.Mutex.Unlock()
 									return
 								}
 								puppetfile.workDir = normalizeDir(targetDir)
