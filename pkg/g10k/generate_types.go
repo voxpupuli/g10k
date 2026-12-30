@@ -2,6 +2,7 @@ package g10k
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os/exec"
 	"time"
@@ -35,17 +36,22 @@ func (rt *Runtime) generateTypesForEnvironment(basedir string, dirname string) {
 	}
 
 	ctx := context.Background()
-	if rt.Config.Timeout > 0 {
+	if rt.Config.GenerateTypesTimeout > 0 {
 		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, time.Duration(rt.Config.Timeout)*time.Second)
+		ctx, cancel = context.WithTimeout(ctx, time.Duration(rt.Config.GenerateTypesTimeout)*time.Second)
 		defer cancel()
 	}
 	args := []string{"generate", "types", "--environment", dirname, "--environmentpath", basedir, "--config", rt.Config.PuppetConf}
 	rt.Debugf(fmt.Sprintf("Generating puppet types for environment '%s': %s %v", dirname, rt.Config.PuppetPath, args))
 	cmd := exec.CommandContext(ctx, rt.Config.PuppetPath, args...)
-	cmd.WaitDelay = 5 * time.Second
+	cmd.WaitDelay = time.Second
 	out, err := cmd.CombinedOutput()
-	if err != nil {
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		rt.Warnf(fmt.Sprintf("WARNING: puppet generate types for environment %s timed out after %ds: %s", dirname, rt.Config.GenerateTypesTimeout, string(out)))
+		rt.Mutex.Lock()
+		rt.generateTypesTimedOut = append(rt.generateTypesTimedOut, dirname)
+		rt.Mutex.Unlock()
+	} else if err != nil {
 		rt.Warnf(fmt.Sprintf("WARNING: failed to generate puppet types for environment %s: %s: %s", dirname, err.Error(), string(out)))
 	}
 }

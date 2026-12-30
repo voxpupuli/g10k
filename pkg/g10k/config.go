@@ -134,6 +134,7 @@ func (rt *Runtime) readConfigfile(configFile string) (ConfigSettings, error) {
 		config.DeploymentPurgeAllowList = config.Deploy.DeploymentPurgeAllowList
 		config.WriteLock = config.Deploy.WriteLock
 		config.GenerateTypes = config.Deploy.GenerateTypes
+		config.GenerateTypesTimeout = config.Deploy.GenerateTypesTimeout
 		config.PuppetPath = config.Deploy.PuppetPath
 		config.PuppetConf = config.Deploy.PuppetConf
 		config.PurgeSkiplist = config.Deploy.PurgeSkiplist
