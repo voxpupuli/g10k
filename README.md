@@ -26,6 +26,13 @@ mod 'apache',
   :git => 'https://github.com/puppetlabs/puppetlabs-apache.git'
 ```
 
+  or with `key: value` hash syntax:
+
+```
+mod 'apache',
+  git: 'https://github.com/puppetlabs/puppetlabs-apache.git'
+```
+
 ### Non-breaking changes to r10k
 
 - Download/Cache each git Puppet Module repository and each Puppetlabs Forge Puppet Module for each respective version only once

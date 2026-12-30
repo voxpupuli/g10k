@@ -67,3 +67,34 @@ func TestParserModuleHandlerErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestParserModuleHandlerKeywordAttributes(t *testing.T) {
+	parse := func(input string) Puppetfile {
+		t.Helper()
+		rt := NewRuntime(Options{Quiet: true})
+		rt.Config.ForgeBaseURL = "default"
+		state := rt.newPFParserState("Puppetfile", "source", "branch", false)
+		if err := puppetfileparser.Parse(input, state); err != nil {
+			t.Fatal(err)
+		}
+		return state.finalize("key")
+	}
+	keyword := parse("mod 'author-notation',\n" +
+		"    git: 'https://example.com/notation.git',\n" +
+		"    commit: 'b48ed127c9ccb92f78908daaaa0f80d06da78166' # v1.0.0\n" +
+		"mod 'git', git: 'repo', branch: :control_branch\n" +
+		"mod 'mixed', :git => 'repo2', tag: 'v1'\n" +
+		"mod 'local', local: true\n")
+	arrow := parse("mod 'author-notation',\n" +
+		"    :git => 'https://example.com/notation.git',\n" +
+		"    :commit => 'b48ed127c9ccb92f78908daaaa0f80d06da78166' # v1.0.0\n" +
+		"mod 'git', :git => 'repo', :branch => :control_branch\n" +
+		"mod 'mixed', :git => 'repo2', :tag => 'v1'\n" +
+		"mod 'local', :local => true\n")
+	if !reflect.DeepEqual(keyword, arrow) {
+		t.Errorf("keyword syntax = %#v, want %#v", keyword, arrow)
+	}
+	if got := keyword.gitModules["notation"].commit; got != "b48ed127c9ccb92f78908daaaa0f80d06da78166" {
+		t.Errorf("notation commit = %q", got)
+	}
+}
