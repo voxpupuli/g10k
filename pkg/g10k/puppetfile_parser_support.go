@@ -40,6 +40,13 @@ func (rt *Runtime) newPFParserState(pfPath string, source string, branch string,
 	}
 }
 
+// keywordModuleAttributes are the git and Forge module attributes that may also be written as `key: value`
+var keywordModuleAttributes = map[string]bool{
+	"git": true, "branch": true, "tag": true, "commit": true, "ref": true, "install_path": true, "link": true,
+	"ignore-unreachable": true, "ignore_unreachable": true, "fallback": true, "default_branch": true, "local": true,
+	"use_ssh_agent": true, "sha256sum": true, "version": true,
+}
+
 func (s *pfParserState) HandleModule(moduleName string, attrs []puppetfileparser.Attribute, line string) error {
 	moduleName = strings.TrimSpace(moduleName)
 	tarball, isTarball, err := puppetfileparser.ParseTarball(moduleName, attrs)
@@ -49,9 +56,14 @@ func (s *pfParserState) HandleModule(moduleName string, attrs []puppetfileparser
 	if isTarball {
 		return s.handleTarballModule(tarball, line)
 	}
-	for _, attr := range attrs {
-		if attr.IsKeyword {
-			return &puppetfileparser.SyntaxError{Line: line}
+	// git: 'url' means the same as :git => 'url'
+	for i := range attrs {
+		if attrs[i].IsKeyword {
+			if !keywordModuleAttributes[attrs[i].Name] {
+				return &puppetfileparser.SyntaxError{Line: line}
+			}
+			attrs[i].IsKeyword = false
+			attrs[i].HasArrow = true
 		}
 	}
 	if strings.Contains(moduleName, "/") || strings.Contains(moduleName, "-") {
