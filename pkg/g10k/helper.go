@@ -72,6 +72,11 @@ func (rt *Runtime) Warnf(s string) {
 	color.Unset()
 }
 
+// Errorf is a helper function for error logging that does not exit
+func (rt *Runtime) Errorf(s string) {
+	_, _ = color.New(color.FgRed).Fprintln(os.Stderr, s) // FIXME: error should be handled
+}
+
 // Fatalf is a helper function for fatal logging
 func (rt *Runtime) Fatalf(s string) {
 	if rt.Validate {
