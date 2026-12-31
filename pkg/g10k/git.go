@@ -1,6 +1,8 @@
 package g10k
 
 import (
+	"bytes"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -447,31 +449,36 @@ func (rt *Runtime) syncToModuleDir(gitModule GitModule, srcDir string, targetDir
 			}
 			rt.checkDirAndCreate(targetDir, "git dir")
 			gitArchiveArgs := []string{"--git-dir", srcDir, "archive", gitModule.tree}
+			gitArchiveCmd := "git --git-dir " + srcDir + " archive " + gitModule.tree
 			cmd := exec.Command("git", gitArchiveArgs...)
-			rt.Debugf("Executing git --git-dir " + srcDir + " archive " + gitModule.tree)
+			stderr := &bytes.Buffer{}
+			cmd.Stderr = stderr
+			rt.Debugf("Executing " + gitArchiveCmd)
 			cmdOut, err := cmd.StdoutPipe()
+			if err == nil {
+				err = cmd.Start()
+			}
 			if err != nil {
 				if gitModule.ignoreUnreachable {
 					rt.Infof("Failed to populate module " + targetDir + " but ignore-unreachable is set. Continuing...")
 					return false
 				}
-				rt.Fatalf("syncToModuleDir(): Failed to execute command: git --git-dir " + srcDir + " archive " + gitModule.tree + " Error: " + err.Error())
+				rt.Fatalf("syncToModuleDir(): Failed to execute command: " + gitArchiveCmd + " Error: " + err.Error())
 			}
-			_ = cmd.Start() // FIXME: error should be handled
 
+			// wait for git as soon as its output ends, so that its error is reported before the truncated archive
+			archive := &gitArchiveReader{r: cmdOut, wait: func() {
+				if err := cmd.Wait(); err != nil {
+					rt.Fatalf("syncToModuleDir(): Failed to execute command: " + gitArchiveCmd + " Error: " + err.Error() + " " + strings.TrimSpace(stderr.String()))
+				}
+			}}
 			before := time.Now()
-			rt.unTar(cmdOut, targetDir)
+			rt.unTar(archive, targetDir)
 			duration := time.Since(before).Seconds()
 			rt.Mutex.Lock()
 			rt.IoGitTime += duration
 			rt.Mutex.Unlock()
-
-			err = cmd.Wait()
-			if err != nil {
-				rt.Fatalf("syncToModuleDir(): Failed to execute command: git --git-dir " + srcDir + " archive " + gitModule.tree + " Error: " + err.Error())
-				//"\nIf you are using GitLab please ensure that you've added your deploy key to your repository." +
-				//"\nThe Puppet environment which is using this unresolveable repository is " + correspondingPuppetEnvironment)
-			}
+			archive.finish()
 
 			rt.Verbosef("syncToModuleDir(): Executing git --git-dir " + srcDir + " archive " + gitModule.tree + " took " + strconv.FormatFloat(duration, 'f', 5, 64) + "s")
 
@@ -538,4 +545,23 @@ func (rt *Runtime) detectGitRemoteURLChange(d string, url string) bool {
 	}
 	configuredRemote := f[1]
 	return configuredRemote != url
+}
+
+type gitArchiveReader struct {
+	r    io.Reader
+	wait func()
+	once sync.Once
+}
+
+func (g *gitArchiveReader) Read(p []byte) (int, error) {
+	n, err := g.r.Read(p)
+	if err != nil {
+		g.once.Do(g.wait)
+	}
+	return n, err
+}
+
+func (g *gitArchiveReader) finish() {
+	_, _ = io.Copy(io.Discard, g.r)
+	g.once.Do(g.wait)
 }
