@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -98,6 +99,7 @@ type Runtime struct {
 	LatestForgeModules           *LatestForgeModules
 	forgeModuleDeprecationNotice string
 	ValidationMessages           []string
+	generateTypesTimedOut []string
 }
 
 // NewRuntime takes in an Options struct and returns a
@@ -142,6 +144,7 @@ type ConfigSettings struct {
 	DeploymentPurgeAllowList    []string       `yaml:"deployment_purge_allowlist"`
 	WriteLock                   string         `yaml:"write_lock"`
 	GenerateTypes               bool           `yaml:"generate_types"`
+	GenerateTypesTimeout        int            `yaml:"generate_types_timeout"`
 	PuppetPath                  string         `yaml:"puppet_path"`
 	PuppetConf                  string         `yaml:"puppet_conf"`
 	PurgeSkiplist               []string       `yaml:"purge_skiplist"`
@@ -161,6 +164,7 @@ type DeploySettings struct {
 	DeploymentPurgeAllowList []string `yaml:"deployment_purge_allowlist"`
 	WriteLock                string   `yaml:"write_lock"`
 	GenerateTypes            bool     `yaml:"generate_types"`
+	GenerateTypesTimeout     int      `yaml:"generate_types_timeout"`
 	PuppetPath               string   `yaml:"puppet_path"`
 	PuppetConf               string   `yaml:"puppet_conf"`
 	PurgeSkiplist            []string `yaml:"purge_skiplist"`
@@ -405,5 +409,9 @@ func (rt *Runtime) finish(target string) (int, error) {
 	}
 
 	rt.checkForAndExecutePostrunCommand()
+	if len(rt.generateTypesTimedOut) > 0 {
+		sort.Strings(rt.generateTypesTimedOut)
+		return 1, fmt.Errorf("error: puppet generate types timed out after %ds for Puppet environments: %s", rt.Config.GenerateTypesTimeout, strings.Join(rt.generateTypesTimedOut, ", "))
+	}
 	return 0, nil
 }

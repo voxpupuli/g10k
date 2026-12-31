@@ -664,10 +664,13 @@ sources:
 ```
 
 - `generate_types` (default: `false`): whether to run `puppet generate types` after a successful environment deploy.
+- `generate_types_timeout` (default: no timeout): seconds after which `puppet generate types` is killed.
 - `puppet_path` (default: `/opt/puppetlabs/bin/puppet`): path to the `puppet` executable used for generating types.
 - `puppet_conf` (default: `/etc/puppetlabs/puppet/puppet.conf`): path to the `puppet.conf` used for generating types, passed to `puppet generate types` as `--config`.
 
 `generate_types` is skipped during `-dryrun` and `-puppetfile` mode. If `puppet_path` is not executable, g10k logs a warning and continues instead of aborting the run.
+By default, `puppet generate types` runs without a timeout, like in r10k.
+Set `generate_types_timeout` to a number of seconds to kill it after that time instead; g10k then continues with the other environments and exits with 1.
 
 Generated types are written to an environment's `.resource_types` directory. Because this directory is not part of your control repo, it is wiped like any other unmanaged content whenever g10k resynchronizes a changed control repo environment, same as the `modules` moduledir would be if not otherwise preserved. Add `resource_types` to `purge_levels` to preserve `.resource_types` across these resyncs instead:
 
